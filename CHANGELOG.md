@@ -6,6 +6,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- An apply no longer loses a change of `clerk_instance_restrictions` or
+  `clerk_instance_settings`. Clerk loses one of two writes to these settings
+  when they run at the same time, for example when the same apply creates a
+  `clerk_enterprise_connection`. The provider now sends these writes one at a
+  time. If you used 0.9.0 or earlier, run a plan: it shows a lost change of
+  the restrictions. Clerk does not return `hibp`, so check that setting in the
+  dashboard.
+
 ## [0.9.0] - 2026-12-25
 
 ### Added

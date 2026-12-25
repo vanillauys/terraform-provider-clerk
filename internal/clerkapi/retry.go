@@ -3,6 +3,8 @@ package clerkapi
 import (
 	"net/http"
 	"strconv"
+	"strings"
+	"sync"
 	"time"
 )
 
@@ -23,7 +25,33 @@ const maxWait = 30 * time.Second
 func HTTPClient() *http.Client {
 	base := http.DefaultTransport.(*http.Transport).Clone()
 	base.ResponseHeaderTimeout = 30 * time.Second
-	return &http.Client{Transport: &retryTransport{base: base, sleep: sleepContext}}
+	return &http.Client{Transport: &userSettingsTransport{base: &retryTransport{base: base, sleep: sleepContext}}}
+}
+
+// userSettingsTransport sends the writes to the user settings of the instance
+// one at a time. Clerk reads and writes these settings as one record: of two
+// writes at the same time, one is lost, and both return a success.
+type userSettingsTransport struct {
+	base http.RoundTripper
+	mu   sync.Mutex
+}
+
+func (t *userSettingsTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if writesUserSettings(req) {
+		t.mu.Lock()
+		defer t.mu.Unlock()
+	}
+	return t.base.RoundTrip(req)
+}
+
+func writesUserSettings(req *http.Request) bool {
+	switch req.Method {
+	case http.MethodPatch:
+		return strings.HasSuffix(req.URL.Path, "/instance") || strings.HasSuffix(req.URL.Path, "/instance/restrictions")
+	case http.MethodPost:
+		return strings.HasSuffix(req.URL.Path, "/enterprise_connections")
+	}
+	return false
 }
 
 type retryTransport struct {

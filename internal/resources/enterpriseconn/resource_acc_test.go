@@ -132,6 +132,37 @@ resource "clerk_enterprise_connection" "test" {
 	})
 }
 
+// TestAccEnterpriseConnection_keepsRestrictions creates a connection while
+// the restrictions change. Clerk loses one of the two writes when they run at
+// the same time.
+func TestAccEnterpriseConnection_keepsRestrictions(t *testing.T) {
+	if os.Getenv("TF_ACC") == "" {
+		t.Skip("TF_ACC not set")
+	}
+	acctest.PreCheck(t)
+	prior := acctest.RestoreRestrictions(t)
+	name := acctest.RandomName("tf-acc-ent")
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { acctest.PreCheck(t) },
+		ProtoV6ProviderFactories: acctest.ProviderFactories(),
+		CheckDestroy:             checkDestroy,
+		Steps: []resource.TestStep{{
+			Config: fmt.Sprintf(`
+resource "clerk_instance_restrictions" "test" {
+  block_disposable_email_domains = %t
+}
+
+resource "clerk_enterprise_connection" "test" {
+  name         = %q
+  provider_key = "saml_okta"
+  domains      = ["%s.com"]
+}
+`, !prior.BlockDisposableEmailDomains, name, strings.ToLower(name)),
+			ConfigPlanChecks: emptyPlan,
+		}},
+	})
+}
+
 func certBase64(pem string) string {
 	lines := strings.Split(strings.TrimSpace(pem), "\n")
 	return strings.Join(lines[1:len(lines)-1], "")

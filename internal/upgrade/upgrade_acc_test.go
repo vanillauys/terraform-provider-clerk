@@ -3,6 +3,7 @@
 package upgrade_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
@@ -16,7 +17,7 @@ import (
 
 // previousRelease is the release that writes the state. Move it to the new
 // version after each minor release.
-const previousRelease = "0.8.0"
+const previousRelease = "0.9.0"
 
 // TestAccUpgradeFromPrevious applies one config with every resource that has
 // a server-side read, with the previous release from the registry. Then it
@@ -36,6 +37,27 @@ func TestAccUpgradeFromPrevious(t *testing.T) {
 	acctest.PreCheck(t)
 	acctest.EnableOrganizations(t)
 	acctest.RestoreRestrictions(t)
+	c, err := acctest.ClientFromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The other singletons get their live values, so the test changes nothing.
+	oauth, err := c.GetOAuthApplicationSettings(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	protect, err := c.GetInstanceProtect(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	communication, err := c.GetInstanceCommunication(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	codes, err := json.Marshal(communication.BlockedCountryCodes)
+	if err != nil {
+		t.Fatal(err)
+	}
 	user := acctest.TestUser(t)
 	name := acctest.RandomName("tf-acc-up")
 	// Keys and domain labels allow no dashes; derive a clean suffix.
@@ -134,7 +156,53 @@ resource "clerk_saml_connection" "test" {
   idp_sso_url     = "https://idp.example.com/sso"
   organization_id = clerk_organization.test.id
 }
-`, name, suffix, user)
+
+resource "clerk_role_set" "test" {
+  name             = %[1]q
+  key              = "role_set:%[2]s"
+  creator_role_key = "org:admin"
+  default_role_key = "org:member"
+  roles            = ["org:admin", "org:member"]
+}
+
+resource "clerk_enterprise_connection" "test" {
+  name         = "%[1]s-ent"
+  provider_key = "saml_okta"
+  domains      = ["%[2]s.com"]
+  # 0.9.0 loses the restrictions when both writes run at the same time.
+  depends_on = [clerk_instance_restrictions.test]
+}
+
+resource "clerk_user" "test" {
+  username                = %[2]q
+  email_addresses         = ["admin@%[2]s.com"]
+  phone_numbers           = [%[4]q]
+  skip_restriction_checks = true
+  depends_on              = [clerk_enterprise_connection.test]
+}
+
+resource "clerk_sso_bypass_allowlist_user" "test" {
+  user_id = clerk_user.test.id
+}
+
+resource "clerk_directory" "test" {
+  name                     = %[1]q
+  enterprise_connection_id = clerk_enterprise_connection.test.id
+  provider_key             = "okta"
+}
+
+resource "clerk_instance_oauth_application_settings" "test" {
+  pkce_required = %[5]t
+}
+
+resource "clerk_instance_protect" "test" {
+  rules_enabled = %[6]t
+}
+
+resource "clerk_instance_communication" "test" {
+  blocked_country_codes = %[7]s
+}
+`, name, suffix, user, acctest.RandomPhone(), oauth.PKCERequired, protect.RulesEnabled, codes)
 
 	resource.Test(t, resource.TestCase{
 		PreCheck: func() { acctest.PreCheck(t) },

@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -46,6 +48,42 @@ func TestRetryTransportRetries429(t *testing.T) {
 	}
 	if len(waits) != 2 || waits[0] != 2*time.Second {
 		t.Errorf("waits %v, want two waits of the Retry-After 2s", waits)
+	}
+}
+
+// TestHTTPClientSerializesUserSettings sends the writes that Clerk cannot
+// handle at the same time, and counts the requests in flight.
+func TestHTTPClientSerializesUserSettings(t *testing.T) {
+	var inFlight, overlaps atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		if inFlight.Add(1) > 1 {
+			overlaps.Add(1)
+		}
+		time.Sleep(20 * time.Millisecond)
+		inFlight.Add(-1)
+	}))
+	defer srv.Close()
+
+	client := HTTPClient()
+	var wg sync.WaitGroup
+	for _, call := range [][2]string{
+		{http.MethodPatch, "/v1/instance"},
+		{http.MethodPatch, "/v1/instance/restrictions"},
+		{http.MethodPost, "/v1/enterprise_connections"},
+	} {
+		wg.Go(func() {
+			req, _ := http.NewRequest(call[0], srv.URL+call[1], strings.NewReader("{}"))
+			resp, err := client.Do(req)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			_ = resp.Body.Close()
+		})
+	}
+	wg.Wait()
+	if n := overlaps.Load(); n != 0 {
+		t.Errorf("%d requests started before the previous one ended", n)
 	}
 }
 
