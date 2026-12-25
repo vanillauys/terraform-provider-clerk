@@ -51,10 +51,10 @@ func TestRetryTransportRetries429(t *testing.T) {
 	}
 }
 
-// TestHTTPClientSerializesUserSettings sends the writes that Clerk cannot
-// handle at the same time, and counts the requests in flight.
-func TestHTTPClientSerializesUserSettings(t *testing.T) {
-	var inFlight, overlaps atomic.Int32
+// TestUserSettingsTransport sends the writes that Clerk cannot handle at the
+// same time. It counts the requests in flight and the pauses between them.
+func TestUserSettingsTransport(t *testing.T) {
+	var inFlight, overlaps, pauses atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		if inFlight.Add(1) > 1 {
 			overlaps.Add(1)
@@ -64,7 +64,15 @@ func TestHTTPClientSerializesUserSettings(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	client := HTTPClient()
+	client := &http.Client{Transport: &userSettingsTransport{
+		base: http.DefaultTransport,
+		sleep: func(_ *http.Request, d time.Duration) error {
+			if d > settleTime/2 {
+				pauses.Add(1)
+			}
+			return nil
+		},
+	}}
 	var wg sync.WaitGroup
 	for _, call := range [][2]string{
 		{http.MethodPatch, "/v1/instance"},
@@ -84,6 +92,9 @@ func TestHTTPClientSerializesUserSettings(t *testing.T) {
 	wg.Wait()
 	if n := overlaps.Load(); n != 0 {
 		t.Errorf("%d requests started before the previous one ended", n)
+	}
+	if n := pauses.Load(); n != 2 {
+		t.Errorf("%d pauses between 3 writes, want 2", n)
 	}
 }
 

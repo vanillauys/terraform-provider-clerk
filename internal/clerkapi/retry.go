@@ -25,22 +25,36 @@ const maxWait = 30 * time.Second
 func HTTPClient() *http.Client {
 	base := http.DefaultTransport.(*http.Transport).Clone()
 	base.ResponseHeaderTimeout = 30 * time.Second
-	return &http.Client{Transport: &userSettingsTransport{base: &retryTransport{base: base, sleep: sleepContext}}}
+	retry := &retryTransport{base: base, sleep: sleepContext}
+	return &http.Client{Transport: &userSettingsTransport{base: retry, sleep: sleepContext}}
 }
 
+// settleTime is the pause between two writes to the user settings. Clerk
+// still reads the old record for about 100 ms after a write.
+const settleTime = time.Second
+
 // userSettingsTransport sends the writes to the user settings of the instance
-// one at a time. Clerk reads and writes these settings as one record: of two
-// writes at the same time, one is lost, and both return a success.
+// one at a time, with a pause between them. Clerk reads and writes these
+// settings as one record: a write that reads an old record undoes the
+// previous write, and both return a success.
 type userSettingsTransport struct {
-	base http.RoundTripper
+	base  http.RoundTripper
+	sleep func(*http.Request, time.Duration) error
+
 	mu   sync.Mutex
+	last time.Time // the end of the previous write
 }
 
 func (t *userSettingsTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	if writesUserSettings(req) {
-		t.mu.Lock()
-		defer t.mu.Unlock()
+	if !writesUserSettings(req) {
+		return t.base.RoundTrip(req)
 	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if err := t.sleep(req, time.Until(t.last.Add(settleTime))); err != nil {
+		return nil, err
+	}
+	defer func() { t.last = time.Now() }()
 	return t.base.RoundTrip(req)
 }
 
