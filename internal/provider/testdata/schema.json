@@ -1971,6 +1971,52 @@
           }
         ]
       }
+    },
+    "clerk_webhook_endpoint": {
+      "version": 0,
+      "block": {
+        "attributes": [
+          {
+            "name": "description",
+            "type": "tftypes.String",
+            "optional": true
+          },
+          {
+            "name": "disabled",
+            "type": "tftypes.Bool",
+            "optional": true,
+            "computed": true,
+            "default": "false"
+          },
+          {
+            "name": "event_types",
+            "type": "tftypes.Set[tftypes.String]",
+            "optional": true
+          },
+          {
+            "name": "id",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set, the value of this attribute in state will not change."
+            ]
+          },
+          {
+            "name": "signing_secret",
+            "type": "tftypes.String",
+            "computed": true,
+            "sensitive": true,
+            "plan_modifiers": [
+              "Once set, the value of this attribute in state will not change."
+            ]
+          },
+          {
+            "name": "url",
+            "type": "tftypes.String",
+            "required": true
+          }
+        ]
+      }
     }
   },
   "data_sources": {

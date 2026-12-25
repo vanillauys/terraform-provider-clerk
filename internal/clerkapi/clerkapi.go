@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
+	"sync"
 
 	"github.com/clerk/clerk-sdk-go/v2"
 	"github.com/clerk/clerk-sdk-go/v2/allowlistidentifier"
@@ -59,6 +61,10 @@ type Client struct {
 	// backend serves the raw calls below for the endpoints that the SDK
 	// does not wrap yet. It is nil when the provider has no secret_key.
 	backend clerk.Backend
+
+	userAgent string
+	svixMu    sync.Mutex
+	svix      *svixSession
 }
 
 // HasSecretKey reports whether the client can call the Backend API.
@@ -102,6 +108,7 @@ func New(secretKey, apiURL, version string) *Client {
 		OAuthApps:        oauthapplication.NewClient(cfg),
 		SAMLConnections:  samlconnection.NewClient(cfg),
 		backend:          clerk.NewBackend(&cfg.BackendConfig),
+		userAgent:        cfg.CustomRequestHeaders.Application,
 	}
 }
 
@@ -180,6 +187,15 @@ func (c *Client) UpdateAPIKey(ctx context.Context, id string, p *apikey.UpdatePa
 // 404. Read uses it to drop a deleted resource from state, and Delete uses
 // it to treat an already-deleted resource as success.
 func IsNotFound(err error) bool {
+	var svixErr *svixError
+	if errors.As(err, &svixErr) {
+		return svixErr.status == http.StatusNotFound
+	}
 	var apiErr *clerk.APIErrorResponse
-	return errors.As(err, &apiErr) && apiErr.HTTPStatusCode == http.StatusNotFound
+	return errors.As(err, &apiErr) && apiErr.HTTPStatusCode == http.StatusNotFound || hasCode(err, "svix_app_missing")
+}
+
+func hasCode(err error, code string) bool {
+	var apiErr *clerk.APIErrorResponse
+	return errors.As(err, &apiErr) && slices.ContainsFunc(apiErr.Errors, func(e clerk.Error) bool { return e.Code == code })
 }

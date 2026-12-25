@@ -87,7 +87,19 @@ a SAML connection exists already, so import it and keep the connection:
    configuration. If you skip the first command, Terraform deletes the
    connection.
 
-## clerk_webhook has no import
+## Adopt the webhook endpoints
 
-The Svix integration has no read endpoint. If Svix is already on, add the
-resource and apply once: the enable call is idempotent server-side.
+Import each endpoint. The import keeps the signing secret, so the application
+that receives the events needs no change:
+
+```sh
+terraform import clerk_webhook_endpoint.api https://api.example.com/webhooks/clerk
+```
+
+If two endpoints have the same URL, use the endpoint id (`ep_...`). The error
+message shows the ids.
+
+`clerk_webhook` has no import, because the Svix integration has no read
+endpoint. The endpoints do not need the resource when webhooks are on. If you
+add it, create takes over the integration and keeps the endpoints. A destroy
+of `clerk_webhook` deletes each endpoint of the instance.

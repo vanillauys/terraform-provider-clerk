@@ -51,14 +51,15 @@ v1.0.0. Pin an exact version if you need stability.
 
 ## Before you start
 
-1. **Singletons adopt, they never delete.** The instance-level resources
-   (the `clerk_instance_` resources and the webhook) adopt the
-   instance on create; destroy only removes them from state.
+1. **Singletons adopt, they never delete.** The `clerk_instance_`
+   resources adopt the instance on create; destroy only removes them from
+   state. `clerk_webhook` also adopts, but **its destroy deletes each
+   webhook endpoint of the instance**.
 2. **Some fields are write-only.** Clerk does not return them, so the
    provider cannot see dashboard drift on them. Each resource doc names
    its write-only fields.
 3. **The state file holds secrets** (API-key secrets, machine keys, OAuth
-   client secrets, SCIM tokens, application secret keys). Treat the state as a secret; see the
+   client secrets, SCIM tokens, webhook signing secrets, application secret keys). Treat the state as a secret; see the
    [secrets guide](guides/secrets).
 
 ## Example Usage

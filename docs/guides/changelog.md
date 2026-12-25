@@ -13,6 +13,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `clerk_webhook_endpoint`: a URL that receives the webhook events of the
+  instance, with its event types and its signing secret. Clerk has no API for
+  the endpoints, so the provider gets a Svix login link from Clerk and calls
+  the Svix API. Import an endpoint with its URL or its id.
+
+### Fixed
+
+- `clerk_webhook` takes over a webhook integration that is on, and keeps its
+  endpoints. Before, the create failed with `svix_app_exists`. A destroy
+  passes when the integration is off already.
+- The documentation of `clerk_webhook` said that a destroy changes only the
+  state. A destroy turns the integration off and deletes each webhook
+  endpoint of the instance.
+
 ## [0.9.1] - 2026-12-25
 
 ### Fixed
