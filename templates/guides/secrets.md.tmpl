@@ -41,6 +41,7 @@ These attributes carry real secrets:
 | `clerk_enterprise_connection.oidc.client_secret` | Clerk never returns it; the state keeps your input. |
 | `clerk_directory.api_key` | Create-once; an import cannot recover it. |
 | `clerk_webhook.svix_url` | A short-lived dashboard login link. |
+| `clerk_webhook_endpoint.signing_secret` | Read keeps it fresh; an import recovers it. |
 
 The provider marks them `sensitive`, so plans redact them. The state file
 does not: treat the state itself as a secret. Store it encrypted, restrict

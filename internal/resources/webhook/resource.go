@@ -41,9 +41,10 @@ func (r *webhookResource) Metadata(_ context.Context, req resource.MetadataReque
 func (r *webhookResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "The Svix webhook integration of the instance. This is a singleton: create " +
-			"enables Svix, destroy disables it. Clerk has no read endpoint for it, so the " +
-			"provider cannot see dashboard drift. Manage the webhook endpoints themselves in " +
-			"the Svix dashboard.",
+			"turns Svix on, or takes over an integration that is on. **Destroy turns Svix off and " +
+			"deletes each webhook endpoint of the instance**, also the endpoints that Terraform does " +
+			"not manage. Clerk has no read endpoint for the integration, so the provider cannot see " +
+			"dashboard drift. Manage the endpoints with `clerk_webhook_endpoint`.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:    true,
@@ -79,7 +80,7 @@ func (r *webhookResource) Create(ctx context.Context, req resource.CreateRequest
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	created, err := r.client.SvixWebhooks.Create(ctx)
+	created, err := r.client.EnableSvix(ctx)
 	if err != nil {
 		resp.Diagnostics.AddError("Enabling the Svix webhook integration", err.Error())
 		return

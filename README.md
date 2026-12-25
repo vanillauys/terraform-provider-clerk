@@ -16,7 +16,7 @@ domains, organizations, roles, users, and SSO connections. `terraform apply`
 creates them, and the next plan shows each change that someone made in the
 dashboard.
 
-- **26 resources and 4 data sources** for the
+- **27 resources and 4 data sources** for the
   [Clerk Backend API](https://clerk.com/docs/reference/backend-api). Each one
   has an acceptance test that runs against a real Clerk development instance
   on every pull request and every night.
@@ -123,7 +123,7 @@ not in the configuration, so that it stays out of your repository.
 | Authentication | [`clerk_jwt_template`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/jwt_template), [`clerk_redirect_url`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/redirect_url), [`clerk_allowlist_identifier`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/allowlist_identifier), [`clerk_blocklist_identifier`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/blocklist_identifier) |
 | Instance | [`clerk_instance_settings`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/instance_settings), [`clerk_instance_restrictions`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/instance_restrictions), [`clerk_instance_organization_settings`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/instance_organization_settings), [`clerk_instance_oauth_application_settings`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/instance_oauth_application_settings), [`clerk_instance_communication`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/instance_communication), [`clerk_instance_protect`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/instance_protect) |
 | Machine-to-machine | [`clerk_api_key`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/api_key), [`clerk_machine`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/machine) |
-| Domains and webhooks | [`clerk_domain`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/domain), [`clerk_webhook`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/webhook) |
+| Domains and webhooks | [`clerk_domain`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/domain), [`clerk_webhook`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/webhook), [`clerk_webhook_endpoint`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/webhook_endpoint) |
 | Organizations | [`clerk_organization`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/organization), [`clerk_organization_permission`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/organization_permission), [`clerk_organization_role`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/organization_role), [`clerk_organization_domain`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/organization_domain), [`clerk_organization_membership`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/organization_membership), [`clerk_role_set`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/role_set) |
 | SSO | [`clerk_oauth_application`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/oauth_application), [`clerk_enterprise_connection`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/enterprise_connection), [`clerk_directory`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/directory), [`clerk_sso_bypass_allowlist_user`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/sso_bypass_allowlist_user), [`clerk_saml_connection`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/saml_connection) (deprecated) |
 | Users | [`clerk_user`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/user) |
@@ -137,14 +137,16 @@ template API.
 
 ## Before you start
 
-1. **The singletons adopt, they never delete.** The instance resources
-   (the `clerk_instance_` resources and the webhook) take over the
-   instance on create. A destroy removes them from the state only.
+1. **The singletons adopt, they never delete.** The `clerk_instance_`
+   resources take over the instance on create. A destroy removes them from
+   the state only. `clerk_webhook` also adopts, but **its destroy deletes
+   each webhook endpoint of the instance**.
 2. **Some fields are write-only.** Clerk does not return them, so the
    provider cannot see a dashboard change on them. Each resource page names
    its write-only fields.
 3. **The state holds secrets:** API key secrets, machine secret keys, OAuth
-   client secrets, SCIM tokens, and the secret keys of a `clerk_application`.
+   client secrets, SCIM tokens, webhook signing secrets, and the secret keys
+   of a `clerk_application`.
    Protect the state like a secret. See the
    [Secrets guide](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/guides/secrets).
 
@@ -170,6 +172,10 @@ them.
   tests use a mock server that follows the OpenAPI document of Clerk.
 - **`clerk_webhook` cannot detect drift or import.** Clerk has no read
   endpoint for the Svix integration.
+- **`clerk_webhook_endpoint` depends on a link that Clerk does not document.**
+  Clerk has no API for the endpoints, so the provider uses the Svix login
+  link of the instance. If Clerk changes the link, the resource stops until
+  a new release of the provider. The delivery of the events continues.
 - **Some attributes keep their value when you remove them**, because Clerk
   derives the value and no fixed default exists: the `clerk_organization`
   `slug`, `max_allowed_memberships`, and `created_by`, the

@@ -45,6 +45,7 @@ import (
 	"github.com/vanillauys/terraform-provider-clerk/internal/resources/ssobypass"
 	"github.com/vanillauys/terraform-provider-clerk/internal/resources/user"
 	"github.com/vanillauys/terraform-provider-clerk/internal/resources/webhook"
+	"github.com/vanillauys/terraform-provider-clerk/internal/resources/webhookendpoint"
 )
 
 var _ provider.Provider = (*ClerkProvider)(nil)
@@ -178,6 +179,7 @@ func (p *ClerkProvider) Resources(_ context.Context) []func() resource.Resource 
 		machine.NewResource,
 		domainres.NewResource,
 		webhook.NewResource,
+		webhookendpoint.NewResource,
 		organization.NewResource,
 		orgpermission.NewResource,
 		orgrole.NewResource,
