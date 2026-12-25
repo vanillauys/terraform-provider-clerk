@@ -35,6 +35,7 @@ resource "clerk_organization_role" "billing_admin" {
 ### Optional
 
 - `description` (String) Free-form description.
+- `include_in_initial_role_set` (Boolean) Add the role to the initial role set of the instance. Clerk uses it only on create, so a later change has no effect. Set `false` for a role that you put in a `clerk_role_set`.
 - `permissions` (Set of String) Ids of the permissions of this role (`perm_...`). The whole set updates in place. Defaults to an empty set.
 
 ### Read-Only

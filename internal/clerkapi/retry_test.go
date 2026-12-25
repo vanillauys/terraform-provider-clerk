@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -44,8 +46,55 @@ func TestRetryTransportRetries429(t *testing.T) {
 			t.Errorf("attempt %d sent body %q, want the original body", i+1, b)
 		}
 	}
-	if len(waits) != 2 || waits[0] != 2*time.Second {
-		t.Errorf("waits %v, want two waits of the Retry-After 2s", waits)
+	if len(waits) != 2 || waits[0] != 3*time.Second {
+		t.Errorf("waits %v, want two waits of 3s for a Retry-After of 2", waits)
+	}
+}
+
+// TestUserSettingsTransport sends the writes that Clerk cannot handle at the
+// same time. It counts the requests in flight and the pauses between them.
+func TestUserSettingsTransport(t *testing.T) {
+	var inFlight, overlaps, pauses atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		if inFlight.Add(1) > 1 {
+			overlaps.Add(1)
+		}
+		time.Sleep(20 * time.Millisecond)
+		inFlight.Add(-1)
+	}))
+	defer srv.Close()
+
+	client := &http.Client{Transport: &userSettingsTransport{
+		base: http.DefaultTransport,
+		sleep: func(_ *http.Request, d time.Duration) error {
+			if d > settleTime/2 {
+				pauses.Add(1)
+			}
+			return nil
+		},
+	}}
+	var wg sync.WaitGroup
+	for _, call := range [][2]string{
+		{http.MethodPatch, "/v1/instance"},
+		{http.MethodPatch, "/v1/instance/restrictions"},
+		{http.MethodPost, "/v1/enterprise_connections"},
+	} {
+		wg.Go(func() {
+			req, _ := http.NewRequest(call[0], srv.URL+call[1], strings.NewReader("{}"))
+			resp, err := client.Do(req)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			_ = resp.Body.Close()
+		})
+	}
+	wg.Wait()
+	if n := overlaps.Load(); n != 0 {
+		t.Errorf("%d requests started before the previous one ended", n)
+	}
+	if n := pauses.Load(); n != 2 {
+		t.Errorf("%d pauses between 3 writes, want 2", n)
 	}
 }
 
@@ -77,7 +126,8 @@ func TestRetryAfter(t *testing.T) {
 		{"", 0, time.Second},
 		{"", 3, 8 * time.Second},
 		{"", 10, maxWait},
-		{"5", 0, 5 * time.Second},
+		{"0", 0, time.Second},
+		{"5", 0, 6 * time.Second},
 		{"600", 0, maxWait},
 		{"soon", 1, 2 * time.Second},
 	}

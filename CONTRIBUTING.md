@@ -250,6 +250,11 @@ CLERK_SECRET_KEY=sk_test_... make testacc
 singletons (settings, restrictions, organization settings) share one
 instance, and parallel packages change the same state.
 
+The Platform API resources (`clerk_application`, `clerk_application_domain`,
+`clerk_instance_config`) run against a mock server. If you have a Platform API
+key, set `CLERK_PLATFORM_API_KEY` too. Then `TestAccPlatform_real` creates and
+deletes a real application.
+
 ### Git hooks
 
 `make hooks` points git at `.githooks/`. The pre-commit hook scans the

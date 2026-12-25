@@ -29,6 +29,11 @@ resource "clerk_organization_membership" "wihan" {
 - `role` (String) Role key of the member, for example `org:admin` or a custom `clerk_organization_role` key.
 - `user_id` (String) User id. A change forces a replacement.
 
+### Optional
+
+- `private_metadata` (String) JSON object on the membership, visible to the backend only. If you do not set it, the provider does not manage it. If you remove it, it becomes `{}`.
+- `public_metadata` (String) JSON object on the membership, visible to the frontend. If you do not set it, the provider does not manage it. If you remove it, it becomes `{}`.
+
 ### Read-Only
 
 - `id` (String) Membership id (`orgmem_...`).

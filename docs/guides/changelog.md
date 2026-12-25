@@ -13,6 +13,112 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Platform API resources are experimental: `clerk_application`,
+  `clerk_application_domain`, `clerk_instance_config`, and the
+  `clerk_application` data source. Their tests use a mock server, so a minor
+  release can change them, also after v1.0.0. Their behavior is the same as
+  in 0.10.0.
+
+## [0.10.0] - 2026-12-25
+
+### Added
+
+- `clerk_webhook_endpoint`: a URL that receives the webhook events of the
+  instance, with its event types and its signing secret. Clerk has no API for
+  the endpoints, so the provider gets a Svix login link from Clerk and calls
+  the Svix API. Import an endpoint with its URL or its id.
+
+### Fixed
+
+- `clerk_webhook` takes over a webhook integration that is on, and keeps its
+  endpoints. Before, the create failed with `svix_app_exists`. A destroy
+  passes when the integration is off already.
+- The documentation of `clerk_webhook` said that a destroy changes only the
+  state. A destroy turns the integration off and deletes each webhook
+  endpoint of the instance.
+
+## [0.9.1] - 2026-12-25
+
+### Fixed
+
+- An apply no longer loses a change of `clerk_instance_restrictions` or
+  `clerk_instance_settings`. Clerk loses one of two writes to these settings
+  when they run at the same time, for example when the same apply creates a
+  `clerk_enterprise_connection`. The provider now sends these writes one at a
+  time, with a pause of one second between them. If you used 0.9.0 or
+  earlier, run a plan: it shows a lost change of the restrictions. Clerk does
+  not return `hibp`, so check that setting in the dashboard.
+- The retry of a rate-limited request (429) waits one second more than
+  `Retry-After`. Clerk rounds the value down and sends `0` in the last second
+  of the limit. Before, a client near Clerk used up its five retries at once.
+
+## [0.9.0] - 2026-12-25
+
+### Added
+
+- The provider can use the Clerk Platform API, a private beta that manages
+  applications. Set `platform_api_key` or `CLERK_PLATFORM_API_KEY`. One of
+  the two keys is enough. The tests for these resources run against a mock
+  server, not against the real API:
+  - `clerk_application`: an application and its instances. The
+    `secret_key` of an instance can configure a second provider block.
+  - `clerk_application_domain`: a provider domain of the production instance.
+  - `clerk_instance_config`: settings that the Backend API does not have, for
+    example the sign-in methods.
+  - The `clerk_application` data source.
+- `clerk_enterprise_connection`: SAML and OIDC enterprise connections, with
+  many domains, custom attributes, and the SAML attribute mapping.
+- `clerk_directory`: directory sync (SCIM) for an enterprise connection.
+- `clerk_sso_bypass_allowlist_user`: a user who can sign in without the
+  identity provider.
+- `clerk_role_set`: the roles that an organization can use.
+- `clerk_user`: a user that Terraform owns, for example a first admin. The
+  password is write-only and needs Terraform 1.11 or later.
+- `clerk_instance_oauth_application_settings`, `clerk_instance_communication`,
+  and `clerk_instance_protect`: three more singletons of the instance.
+- `clerk_oauth_application`: `redirect_uris`, `pkce_required`, and
+  `device_authorization_grant_enabled`.
+- `clerk_organization`: `role_set_key`, `self_serve_sso_enabled`, and
+  `self_serve_directory_sync_enabled`.
+- `clerk_organization_membership`: `public_metadata` and `private_metadata`.
+- `clerk_organization_role`: `include_in_initial_role_set`.
+- `clerk_api_key`: `created_by`.
+- `clerk_instance_settings`: `allowed_subdomains`,
+  `subdomain_allowlist_enabled`, and
+  `preferred_sign_in_strategy_when_password_required`.
+- `clerk_instance_organization_settings`: `slug_disabled` and
+  `force_organization_selection`.
+- `clerk_instance_restrictions`: `allowlist_blocklist_disabled_on_sign_in`.
+
+### Changed
+
+- clerk-sdk-go moves to v2.12.0, and Go moves to 1.26.12. The Go release
+  fixes four vulnerabilities of the standard library that the provider can
+  reach. `golang.org/x/net` moves to v0.65.0 for GO-2026-7051 and
+  GO-2026-7052. The Backend API version stays `2026-05-12`.
+- An unknown `secret_key` in the provider block no longer uses
+  `CLERK_SECRET_KEY`. Before, a plan could read the wrong instance.
+
+### Deprecated
+
+- `clerk_saml_connection`: Clerk deprecated the endpoint. Use
+  `clerk_enterprise_connection`. The adoption guide has the steps.
+- `clerk_oauth_application.callback_url`: use `redirect_uris`.
+
+### Removed
+
+- **BREAKING:** `clerk_instance_restrictions.ignore_dots_for_gmail_addresses`.
+  Clerk accepts the field and never returns it, so the provider could not
+  prove that it had an effect. Remove it from the configuration.
+
+### Fixed
+
+- `clerk_instance_organization_settings` no longer sets
+  `force_organization_selection` to `true`. Clerk does that when a request has
+  `enabled` without the other field. The provider now sends the live value.
+
 ## [0.8.0] - 2026-11-05
 
 ### Added

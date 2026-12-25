@@ -50,6 +50,7 @@ type resourceModel struct {
 	Expiration             types.Int64          `tfsdk:"expiration"`
 	Type                   types.String         `tfsdk:"type"`
 	Secret                 types.String         `tfsdk:"secret"`
+	CreatedBy              types.String         `tfsdk:"created_by"`
 }
 
 func NewResource() resource.Resource { return &apiKeyResource{} }
@@ -81,6 +82,16 @@ func (r *apiKeyResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			"subject": schema.StringAttribute{
 				Required:    true,
 				Description: "Id of the owner: a user (`user_...`), an organization (`org_...`), or a machine (`mch_...`).",
+			},
+			"created_by": schema.StringAttribute{
+				Optional: true,
+				Computed: true,
+				Description: "User id of the creator. Create-only: a change forces a replacement. If you remove it, the " +
+					"state keeps the creator.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.RequiresReplaceIfConfigured(),
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"description": schema.StringAttribute{
 				Optional:    true,
@@ -153,6 +164,7 @@ func flatten(ctx context.Context, k *clerk.APIKey, m *resourceModel, diags *diag
 	m.Scopes = scopes
 	m.Expiration = types.Int64PointerValue(k.Expiration)
 	m.Type = types.StringValue(k.Type)
+	m.CreatedBy = tfutil.NullIfEmpty(k.CreatedBy)
 }
 
 func (r *apiKeyResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -179,6 +191,9 @@ func (r *apiKeyResource) Create(ctx context.Context, req resource.CreateRequest,
 	}
 	if !plan.SecondsUntilExpiration.IsNull() && !plan.SecondsUntilExpiration.IsUnknown() {
 		params.SecondsUntilExpiration = clerk.Int64(plan.SecondsUntilExpiration.ValueInt64())
+	}
+	if tfutil.Known(plan.CreatedBy) {
+		params.CreatedBy = clerk.String(plan.CreatedBy.ValueString())
 	}
 	created, err := r.client.APIKeys.Create(ctx, params)
 	if err != nil {

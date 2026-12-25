@@ -31,7 +31,9 @@ resource "clerk_instance_organization_settings" "this" {
 - `domains_enabled` (Boolean) Enable verified domains for organizations.
 - `domains_enrollment_modes` (Set of String) Enrollment modes for verified domains: `manual_invitation` and/or `automatic_invitation`, `automatic_suggestion`.
 - `enabled` (Boolean) Enable the organizations feature.
+- `force_organization_selection` (Boolean) Require each user to have an active organization, so users have no personal account. If you do not set it, the provider keeps the value of the instance.
 - `max_allowed_memberships` (Number) Maximum members per organization. `0` means unlimited.
+- `slug_disabled` (Boolean) Turn off organization slugs.
 
 ### Read-Only
 

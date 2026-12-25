@@ -7,14 +7,21 @@ package acctest
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
 	"errors"
 	"fmt"
+	"math/big"
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/clerk/clerk-sdk-go/v2"
-	sdkinstancesettings "github.com/clerk/clerk-sdk-go/v2/instancesettings"
 	sdkuser "github.com/clerk/clerk-sdk-go/v2/user"
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
@@ -51,6 +58,12 @@ func RandomName(prefix string) string {
 	return fmt.Sprintf("%s-%s", prefix, sdkacctest.RandStringFromCharSet(8, sdkacctest.CharSetAlphaNum))
 }
 
+// RandomPhone returns a test phone number. Clerk reserves +1 XXX 555-0100 to
+// 555-0199 for tests, so only 100 numbers exist.
+func RandomPhone() string {
+	return fmt.Sprintf("+1201555%04d", sdkacctest.RandIntRange(100, 200))
+}
+
 // TestUser creates a throwaway user for the resources that need a subject or
 // a member, and deletes it when the test ends. The user has a username, a
 // phone number, and an email address, so it meets the strictest sign-up
@@ -68,12 +81,11 @@ func TestUser(t *testing.T) string {
 	ctx := context.Background()
 	var u *clerk.User
 	var err error
-	// Clerk reserves +1 XXX 555-0100 to 555-0199 as test phone numbers, so
-	// only 100 numbers exist. A user that leaked from a cancelled run can
-	// hold one; try again with a new number on a conflict.
+	// A user that leaked from a cancelled run can hold a phone number; try
+	// again with a new number on a conflict.
 	for attempt := 0; attempt < 5; attempt++ {
 		username := strings.ToLower(RandomName("tf-acc"))
-		phone := fmt.Sprintf("+1201555%04d", sdkacctest.RandIntRange(100, 200))
+		phone := RandomPhone()
 		u, err = users.Create(ctx, &sdkuser.CreateParams{
 			Username:                clerk.String(username),
 			PhoneNumbers:            &[]string{phone},
@@ -104,31 +116,89 @@ func TestUser(t *testing.T) string {
 // for the test, and restores the prior settings when the test ends.
 func EnableOrganizations(t *testing.T) {
 	t.Helper()
+	c := RestoreOrganizationSettings(t)
+	if _, err := c.UpdateOrganizationSettings(context.Background(), clerkapi.Body{
+		"enabled":                  true,
+		"domains_enabled":          true,
+		"domains_enrollment_modes": []string{"manual_invitation", "automatic_invitation", "automatic_suggestion"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// RestoreOrganizationSettings puts back the current organization settings of
+// the instance when the test ends.
+func RestoreOrganizationSettings(t *testing.T) *clerkapi.Client {
+	t.Helper()
 	c, err := ClientFromEnv()
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	prior, err := c.InstanceSettings.UpdateOrganizationSettings(ctx, &sdkinstancesettings.UpdateOrganizationSettingsParams{})
+	prior, err := c.GetOrganizationSettings(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.InstanceSettings.UpdateOrganizationSettings(ctx, &sdkinstancesettings.UpdateOrganizationSettingsParams{
-		Enabled:                clerk.Bool(true),
-		DomainsEnabled:         clerk.Bool(true),
-		DomainsEnrollmentModes: &[]string{"manual_invitation", "automatic_invitation", "automatic_suggestion"},
-	}); err != nil {
-		t.Fatal(err)
-	}
 	t.Cleanup(func() {
-		modes := prior.DomainsEnrollmentModes
-		_, err := c.InstanceSettings.UpdateOrganizationSettings(ctx, &sdkinstancesettings.UpdateOrganizationSettingsParams{
-			Enabled:                clerk.Bool(prior.Enabled),
-			DomainsEnabled:         clerk.Bool(prior.DomainsEnabled),
-			DomainsEnrollmentModes: &modes,
-		})
-		if err != nil {
+		if _, err := c.UpdateOrganizationSettings(ctx, clerkapi.Body{
+			"enabled":                      prior.Enabled,
+			"max_allowed_memberships":      prior.MaxAllowedMemberships,
+			"admin_delete_enabled":         prior.AdminDeleteEnabled,
+			"domains_enabled":              prior.DomainsEnabled,
+			"domains_enrollment_modes":     prior.DomainsEnrollmentModes,
+			"slug_disabled":                prior.SlugDisabled,
+			"force_organization_selection": prior.ForceOrganizationSelection,
+		}); err != nil {
 			t.Errorf("restoring instance organization settings: %v", err)
 		}
 	})
+	return c
+}
+
+// RestoreRestrictions returns the current restrictions of the instance, and
+// puts them back when the test ends.
+func RestoreRestrictions(t *testing.T) *clerkapi.InstanceRestrictions {
+	t.Helper()
+	c, err := ClientFromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	// Clerk has no GET endpoint; an empty PATCH returns the current values.
+	prior, err := c.UpdateRestrictions(ctx, clerkapi.Body{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := c.UpdateRestrictions(ctx, clerkapi.Body{
+			"allowlist":                      prior.Allowlist,
+			"blocklist":                      prior.Blocklist,
+			"block_email_subaddresses":       prior.BlockEmailSubaddresses,
+			"block_disposable_email_domains": prior.BlockDisposableEmailDomains,
+		}); err != nil {
+			t.Errorf("restoring instance restrictions: %v", err)
+		}
+	})
+	return prior
+}
+
+// SelfSignedCert returns a PEM certificate for an identity provider that does
+// not exist.
+func SelfSignedCert(t *testing.T) string {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tpl := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		Subject:      pkix.Name{CommonName: "idp.example.com"},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(24 * time.Hour),
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tpl, tpl, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
 }

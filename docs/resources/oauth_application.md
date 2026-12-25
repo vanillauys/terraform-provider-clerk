@@ -14,9 +14,10 @@ An OAuth application: the instance acts as an OAuth identity provider for anothe
 
 ```terraform
 resource "clerk_oauth_application" "partner_portal" {
-  name         = "Partner portal"
-  callback_url = "https://portal.example.com/oauth/callback"
-  scopes       = "profile email"
+  name          = "Partner portal"
+  redirect_uris = ["https://portal.example.com/oauth/callback"]
+  scopes        = "profile email"
+  pkce_required = true
 }
 
 output "partner_portal_client_secret" {
@@ -30,13 +31,16 @@ output "partner_portal_client_secret" {
 
 ### Required
 
-- `callback_url` (String) Redirect URI of the application.
 - `name` (String) Application name, shown on the consent screen.
 
 ### Optional
 
+- `callback_url` (String, Deprecated) The single redirect URI of the application. Use `redirect_uris` instead: you can set only one of the two. When you set `redirect_uris`, this is one of them.
 - `consent_screen_enabled` (Boolean) Show the consent screen in the authorization flow. Defaults to `true`.
+- `device_authorization_grant_enabled` (Boolean) Allow the device authorization flow (RFC 8628). If you do not set it, the provider does not manage it. If you remove it, it becomes `false`.
+- `pkce_required` (Boolean) Require PKCE in the authorization flow. If you do not set it, the provider does not manage it. If you remove it, it becomes `false`.
 - `public` (Boolean) `true` for a public client (PKCE, no secret). Create-only: a change forces a replacement. Defaults to `false`.
+- `redirect_uris` (Set of String) Redirect URIs of the application. Clerk cannot clear the list, so if you remove this attribute, the application keeps its current URIs.
 - `scopes` (String) Space-separated scopes, for example `"profile email"`. Clerk normalizes the value server-side (order, plus a forced `offline_access`); the provider keeps the configured value in state and cannot detect server-side drift on this field. Defaults to `"email profile"`, which Clerk stores as its own default `email offline_access profile`.
 
 ### Read-Only

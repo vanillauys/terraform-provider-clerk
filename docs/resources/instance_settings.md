@@ -3,12 +3,12 @@
 page_title: "clerk_instance_settings Resource - clerk"
 subcategory: ""
 description: |-
-  General settings of the instance. This is a singleton: create adopts the instance, and destroy only removes the resource from state. Clerk does not return most of these fields, so the provider cannot detect dashboard drift on them; allowed_origins is the exception.
+  General settings of the instance. This is a singleton: create adopts the instance, and destroy only removes the resource from state. Clerk does not return most of these fields, so the provider cannot detect dashboard drift on them; allowed_origins, allowed_subdomains, and subdomain_allowlist_enabled are the exceptions.
 ---
 
 # clerk_instance_settings (Resource)
 
-General settings of the instance. This is a singleton: create adopts the instance, and destroy only removes the resource from state. Clerk does not return most of these fields, so the provider cannot detect dashboard drift on them; `allowed_origins` is the exception.
+General settings of the instance. This is a singleton: create adopts the instance, and destroy only removes the resource from state. Clerk does not return most of these fields, so the provider cannot detect dashboard drift on them; `allowed_origins`, `allowed_subdomains`, and `subdomain_allowlist_enabled` are the exceptions.
 
 ## Example Usage
 
@@ -31,10 +31,13 @@ resource "clerk_instance_settings" "this" {
 ### Optional
 
 - `allowed_origins` (Set of String) Allowed origins for cross-origin requests, for example native app schemes. The provider reads this list back and detects drift. Leave it unset to keep it unmanaged.
+- `allowed_subdomains` (Set of String) Subdomains that can use the instance, for example `app.example.com`. Clerk accepts it on a production instance only. The provider reads this list back and detects drift. Leave it unset to keep it unmanaged.
 - `clerk_js_version` (String) Pinned Clerk JS version for the hosted account pages. Set `""` to clear the pin.
 - `development_origin` (String) Origin for custom redirects on development instances.
 - `enhanced_email_deliverability` (Boolean) Send OTP verification emails through Clerk's shared domain via Postmark (production instances).
 - `hibp` (Boolean) Check passwords against the Have I Been Pwned breach list.
+- `preferred_sign_in_strategy_when_password_required` (String) First sign-in step to show when the instance requires a password: `password` or `otp`. Clerk does not return it, so the provider cannot detect drift on it.
+- `subdomain_allowlist_enabled` (Boolean) Accept requests from `allowed_subdomains` only. Clerk accepts it on a production instance only. The provider reads this value back and detects drift. Leave it unset to keep it unmanaged.
 - `support_email` (String) Support email address shown on the frontend. Set `""` to clear it server-side.
 - `test_mode` (Boolean) Enable test mode. Clerk enables it on development instances by default.
 - `url_based_session_syncing` (Boolean) Use URL-based session sync instead of third-party cookies on development instances.

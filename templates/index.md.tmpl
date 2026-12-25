@@ -1,7 +1,7 @@
 ---
 page_title: "Clerk Provider"
 description: |-
-  Manage the configuration of a Clerk instance: JWT templates, redirect URLs, sign-up restrictions, API keys, machines, domains, webhooks, organizations, and SSO.
+  Manage the configuration of a Clerk instance: JWT templates, redirect URLs, sign-up restrictions, API keys, machines, domains, webhooks, organizations, users, and SSO.
 ---
 
 # Clerk Provider
@@ -10,13 +10,18 @@ Manage the configuration of a [Clerk](https://clerk.com) instance through the
 [Clerk Backend API](https://clerk.com/docs/reference/backend-api):
 
 - **Authentication config**: JWT templates, redirect URLs, sign-up
-  allowlist and blocklist, instance settings and restrictions
+  allowlist and blocklist, instance settings, restrictions, SMS countries,
+  and Clerk Protect
 - **Machine-to-machine**: API keys and machines
 - **Domains**: satellite domains, plus the CNAME records for DNS as data
 - **Webhooks**: the Svix integration
-- **Organizations**: organizations, custom roles and permissions, verified
-  domains, memberships
-- **SSO**: OAuth applications and SAML connections
+- **Organizations**: organizations, custom roles and permissions, role sets,
+  verified domains, memberships
+- **SSO**: OAuth applications, enterprise connections (SAML and OIDC),
+  directory sync (SCIM)
+- **Users**: the users that Terraform owns, for example a first admin
+- **Applications**: applications, their domains, and the settings that only
+  the [Clerk Platform API](https://clerk.com/docs/reference/platform-api) has
 
 One provider block targets one Clerk instance. Use a provider alias for a
 second instance, for example dev and prod.
@@ -24,6 +29,14 @@ second instance, for example dev and prod.
 The provider authenticates with the instance secret key (`sk_test_...` or
 `sk_live_...`). It reads the key from the `secret_key` attribute or from the
 `CLERK_SECRET_KEY` environment variable.
+
+`clerk_application`, `clerk_application_domain`, and `clerk_instance_config`
+use the Platform API, which is a private beta of Clerk. They need
+`platform_api_key` (`ak_...`) or the `CLERK_PLATFORM_API_KEY` environment
+variable. A provider block needs at least one of the two keys. These
+resources and the `clerk_application` data source are experimental: their
+tests use a mock server, so a minor release can change them, also after
+v1.0.0.
 
 This provider is pre-1.0: breaking changes can land in minor releases until
 v1.0.0. Pin an exact version if you need stability.
@@ -41,14 +54,15 @@ v1.0.0. Pin an exact version if you need stability.
 
 ## Before you start
 
-1. **Singletons adopt, they never delete.** The instance-level resources
-   (settings, restrictions, organization settings, webhook) adopt the
-   instance on create; destroy only removes them from state.
+1. **Singletons adopt, they never delete.** The `clerk_instance_`
+   resources adopt the instance on create; destroy only removes them from
+   state. `clerk_webhook` also adopts, but **its destroy deletes each
+   webhook endpoint of the instance**.
 2. **Some fields are write-only.** Clerk does not return them, so the
    provider cannot see dashboard drift on them. Each resource doc names
    its write-only fields.
 3. **The state file holds secrets** (API-key secrets, machine keys, OAuth
-   client secrets). Treat the state as a secret; see the
+   client secrets, SCIM tokens, webhook signing secrets, application secret keys). Treat the state as a secret; see the
    [secrets guide](guides/secrets).
 
 ## Example Usage

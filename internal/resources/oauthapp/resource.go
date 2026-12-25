@@ -6,8 +6,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/clerk/clerk-sdk-go/v2"
-	sdkoauthapp "github.com/clerk/clerk-sdk-go/v2/oauthapplication"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -23,9 +21,10 @@ import (
 )
 
 var (
-	_ resource.Resource                = (*oauthAppResource)(nil)
-	_ resource.ResourceWithConfigure   = (*oauthAppResource)(nil)
-	_ resource.ResourceWithImportState = (*oauthAppResource)(nil)
+	_ resource.Resource                   = (*oauthAppResource)(nil)
+	_ resource.ResourceWithConfigure      = (*oauthAppResource)(nil)
+	_ resource.ResourceWithImportState    = (*oauthAppResource)(nil)
+	_ resource.ResourceWithValidateConfig = (*oauthAppResource)(nil)
 )
 
 type oauthAppResource struct {
@@ -33,18 +32,21 @@ type oauthAppResource struct {
 }
 
 type resourceModel struct {
-	ID                   types.String `tfsdk:"id"`
-	Name                 types.String `tfsdk:"name"`
-	CallbackURL          types.String `tfsdk:"callback_url"`
-	Scopes               types.String `tfsdk:"scopes"`
-	Public               types.Bool   `tfsdk:"public"`
-	ConsentScreenEnabled types.Bool   `tfsdk:"consent_screen_enabled"`
-	ClientID             types.String `tfsdk:"client_id"`
-	ClientSecret         types.String `tfsdk:"client_secret"`
-	AuthorizeURL         types.String `tfsdk:"authorize_url"`
-	TokenFetchURL        types.String `tfsdk:"token_fetch_url"`
-	UserInfoURL          types.String `tfsdk:"user_info_url"`
-	DiscoveryURL         types.String `tfsdk:"discovery_url"`
+	ID                              types.String `tfsdk:"id"`
+	Name                            types.String `tfsdk:"name"`
+	CallbackURL                     types.String `tfsdk:"callback_url"`
+	RedirectURIs                    types.Set    `tfsdk:"redirect_uris"`
+	PKCERequired                    types.Bool   `tfsdk:"pkce_required"`
+	DeviceAuthorizationGrantEnabled types.Bool   `tfsdk:"device_authorization_grant_enabled"`
+	Scopes                          types.String `tfsdk:"scopes"`
+	Public                          types.Bool   `tfsdk:"public"`
+	ConsentScreenEnabled            types.Bool   `tfsdk:"consent_screen_enabled"`
+	ClientID                        types.String `tfsdk:"client_id"`
+	ClientSecret                    types.String `tfsdk:"client_secret"`
+	AuthorizeURL                    types.String `tfsdk:"authorize_url"`
+	TokenFetchURL                   types.String `tfsdk:"token_fetch_url"`
+	UserInfoURL                     types.String `tfsdk:"user_info_url"`
+	DiscoveryURL                    types.String `tfsdk:"discovery_url"`
 }
 
 func NewResource() resource.Resource { return &oauthAppResource{} }
@@ -70,8 +72,28 @@ func (r *oauthAppResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 				Description: "Application name, shown on the consent screen.",
 			},
 			"callback_url": schema.StringAttribute{
-				Required:    true,
-				Description: "Redirect URI of the application.",
+				Optional:           true,
+				Computed:           true,
+				DeprecationMessage: "Use redirect_uris instead. Clerk keeps callback_url only for old clients.",
+				Description: "The single redirect URI of the application. Use `redirect_uris` instead: you can set " +
+					"only one of the two. When you set `redirect_uris`, this is one of them.",
+			},
+			"redirect_uris": schema.SetAttribute{
+				Optional:    true,
+				Computed:    true,
+				ElementType: types.StringType,
+				Description: "Redirect URIs of the application. Clerk cannot clear the list, so if you remove " +
+					"this attribute, the application keeps its current URIs.",
+			},
+			"pkce_required": schema.BoolAttribute{
+				Optional: true,
+				Description: "Require PKCE in the authorization flow. If you do not set it, the provider does not " +
+					"manage it. If you remove it, it becomes `false`.",
+			},
+			"device_authorization_grant_enabled": schema.BoolAttribute{
+				Optional: true,
+				Description: "Allow the device authorization flow (RFC 8628). If you do not set it, the provider " +
+					"does not manage it. If you remove it, it becomes `false`.",
 			},
 			"scopes": schema.StringAttribute{
 				Optional: true,
@@ -147,7 +169,18 @@ func (r *oauthAppResource) Configure(_ context.Context, req resource.ConfigureRe
 // caller set them: client_secret (only the create response carries it) and
 // scopes (Clerk canonicalizes the string — order plus a forced
 // offline_access — so a read-back can never match the config).
-func flatten(a *clerk.OAuthApplication, m *resourceModel) {
+// The provider does not manage a null pkce_required or
+// device_authorization_grant_enabled, so these stay null. An import has no
+// config yet: it takes each value that is not the default.
+func flatten(a *clerkapi.OAuthApplication, m *resourceModel) {
+	imported := m.Name.IsNull()
+	if !m.PKCERequired.IsNull() || (imported && a.PKCERequired) {
+		m.PKCERequired = types.BoolValue(a.PKCERequired)
+	}
+	if !m.DeviceAuthorizationGrantEnabled.IsNull() || (imported && a.DeviceAuthorizationGrantEnabled) {
+		m.DeviceAuthorizationGrantEnabled = types.BoolValue(a.DeviceAuthorizationGrantEnabled)
+	}
+	m.RedirectURIs = tfutil.StringSet(a.RedirectURIs)
 	m.ID = types.StringValue(a.ID)
 	m.Name = types.StringValue(a.Name)
 	m.CallbackURL = types.StringValue(a.CallbackURL)
@@ -160,26 +193,41 @@ func flatten(a *clerk.OAuthApplication, m *resourceModel) {
 	m.DiscoveryURL = types.StringValue(a.DiscoveryURL)
 }
 
+// ValidateConfig rejects a config with both callback_url and redirect_uris:
+// Clerk writes the two fields to the same list.
+func (r *oauthAppResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var config resourceModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	if !config.CallbackURL.IsNull() && !config.RedirectURIs.IsNull() {
+		resp.Diagnostics.AddAttributeError(path.Root("callback_url"), "Conflicting attributes",
+			"Set redirect_uris or callback_url, not both.")
+	}
+}
+
+// updateBody has the fields that the create and the update endpoint share.
+// On create, the state is the plan.
+func updateBody(plan, state resourceModel) clerkapi.Body {
+	body := clerkapi.Body{}
+	tfutil.SetKnown(body, "name", plan.Name)
+	tfutil.SetKnown(body, "callback_url", plan.CallbackURL)
+	tfutil.SetKnown(body, "redirect_uris", plan.RedirectURIs)
+	tfutil.SetKnown(body, "scopes", plan.Scopes)
+	tfutil.SetKnown(body, "consent_screen_enabled", plan.ConsentScreenEnabled)
+	tfutil.SetOrReset(body, "pkce_required", plan.PKCERequired, state.PKCERequired, false)
+	tfutil.SetOrReset(body, "device_authorization_grant_enabled",
+		plan.DeviceAuthorizationGrantEnabled, state.DeviceAuthorizationGrantEnabled, false)
+	return body
+}
+
 func (r *oauthAppResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan resourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	params := &sdkoauthapp.CreateParams{
-		Name:        plan.Name.ValueString(),
-		CallbackURL: plan.CallbackURL.ValueString(),
-	}
-	if !plan.Scopes.IsNull() && !plan.Scopes.IsUnknown() {
-		params.Scopes = plan.Scopes.ValueString()
-	}
-	if !plan.Public.IsNull() && !plan.Public.IsUnknown() {
-		params.Public = plan.Public.ValueBool()
-	}
-	if !plan.ConsentScreenEnabled.IsNull() && !plan.ConsentScreenEnabled.IsUnknown() {
-		params.ConsentScreenEnabled = clerk.Bool(plan.ConsentScreenEnabled.ValueBool())
-	}
-	created, err := r.client.OAuthApps.Create(ctx, params)
+	body := updateBody(plan, plan)
+	tfutil.SetKnown(body, "public", plan.Public)
+	created, err := r.client.CreateOAuthApplication(ctx, body)
 	if err != nil {
 		resp.Diagnostics.AddError("Creating OAuth application", err.Error())
 		return
@@ -195,7 +243,7 @@ func (r *oauthAppResource) Read(ctx context.Context, req resource.ReadRequest, r
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	a, err := r.client.OAuthApps.Get(ctx, state.ID.ValueString())
+	a, err := r.client.GetOAuthApplication(ctx, state.ID.ValueString())
 	if clerkapi.IsNotFound(err) {
 		resp.Diagnostics.AddWarning("OAuth application not found",
 			fmt.Sprintf("OAuth application %s no longer exists; removing it from state", state.ID.ValueString()))
@@ -217,17 +265,7 @@ func (r *oauthAppResource) Update(ctx context.Context, req resource.UpdateReques
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	params := &sdkoauthapp.UpdateParams{
-		Name:        clerk.String(plan.Name.ValueString()),
-		CallbackURL: clerk.String(plan.CallbackURL.ValueString()),
-	}
-	if !plan.Scopes.IsNull() && !plan.Scopes.IsUnknown() {
-		params.Scopes = clerk.String(plan.Scopes.ValueString())
-	}
-	if !plan.ConsentScreenEnabled.IsNull() && !plan.ConsentScreenEnabled.IsUnknown() {
-		params.ConsentScreenEnabled = clerk.Bool(plan.ConsentScreenEnabled.ValueBool())
-	}
-	updated, err := r.client.OAuthApps.Update(ctx, plan.ID.ValueString(), params)
+	updated, err := r.client.UpdateOAuthApplication(ctx, plan.ID.ValueString(), updateBody(plan, state))
 	if err != nil {
 		resp.Diagnostics.AddError("Updating OAuth application", err.Error())
 		return

@@ -34,12 +34,13 @@ type roleResource struct {
 }
 
 type resourceModel struct {
-	ID                types.String `tfsdk:"id"`
-	Name              types.String `tfsdk:"name"`
-	Key               types.String `tfsdk:"key"`
-	Description       types.String `tfsdk:"description"`
-	Permissions       types.Set    `tfsdk:"permissions"`
-	IsCreatorEligible types.Bool   `tfsdk:"is_creator_eligible"`
+	ID                      types.String `tfsdk:"id"`
+	Name                    types.String `tfsdk:"name"`
+	Key                     types.String `tfsdk:"key"`
+	Description             types.String `tfsdk:"description"`
+	Permissions             types.Set    `tfsdk:"permissions"`
+	IsCreatorEligible       types.Bool   `tfsdk:"is_creator_eligible"`
+	IncludeInInitialRoleSet types.Bool   `tfsdk:"include_in_initial_role_set"`
 }
 
 func NewResource() resource.Resource { return &roleResource{} }
@@ -82,6 +83,11 @@ func (r *roleResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 			"is_creator_eligible": schema.BoolAttribute{
 				Computed:    true,
 				Description: "`true` when the role can be the organization creator role.",
+			},
+			"include_in_initial_role_set": schema.BoolAttribute{
+				Optional: true,
+				Description: "Add the role to the initial role set of the instance. Clerk uses it only on create, so a " +
+					"later change has no effect. Set `false` for a role that you put in a `clerk_role_set`.",
 			},
 		},
 	}
@@ -132,6 +138,9 @@ func (r *roleResource) Create(ctx context.Context, req resource.CreateRequest, r
 	}
 	if resp.Diagnostics.HasError() {
 		return
+	}
+	if tfutil.Known(plan.IncludeInInitialRoleSet) {
+		params.IncludeInInitialRoleSet = clerk.Bool(plan.IncludeInInitialRoleSet.ValueBool())
 	}
 	created, err := r.client.OrgRoles.Create(ctx, params)
 	if err != nil {
