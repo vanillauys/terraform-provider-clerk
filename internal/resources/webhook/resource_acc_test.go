@@ -30,6 +30,19 @@ func TestAccWebhook_basic(t *testing.T) {
 					resource.TestCheckResourceAttrSet("clerk_webhook.test", "svix_url"),
 				),
 			},
+			{
+				// A replace turns the integration off and on again.
+				Taint:  []string{"clerk_webhook.test"},
+				Config: `resource "clerk_webhook" "test" {}`,
+				Check: func(*terraform.State) error {
+					c, err := acctest.ClientFromEnv()
+					if err != nil {
+						return err
+					}
+					_, err = c.SvixWebhooks.RefreshURL(context.Background())
+					return err
+				},
+			},
 		},
 	})
 }
@@ -47,11 +60,11 @@ func TestAccWebhook_adopts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.SvixWebhooks.Create(ctx); err != nil {
+	if _, err := c.EnableSvix(ctx); err != nil {
 		t.Fatal(err)
 	}
 	off := func() {
-		if _, err := c.SvixWebhooks.Delete(ctx); err != nil && !clerkapi.IsNotFound(err) {
+		if err := c.DisableSvix(ctx); err != nil && !clerkapi.IsNotFound(err) {
 			t.Error(err)
 		}
 	}

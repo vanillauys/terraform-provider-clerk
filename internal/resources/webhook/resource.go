@@ -116,7 +116,7 @@ func (r *webhookResource) Delete(ctx context.Context, req resource.DeleteRequest
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if _, err := r.client.SvixWebhooks.Delete(ctx); err != nil && !clerkapi.IsNotFound(err) {
+	if err := r.client.DisableSvix(ctx); err != nil && !clerkapi.IsNotFound(err) {
 		resp.Diagnostics.AddError("Disabling the Svix webhook integration", err.Error())
 	}
 }

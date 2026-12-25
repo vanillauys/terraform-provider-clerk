@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/clerk/clerk-sdk-go/v2"
 )
@@ -70,7 +71,30 @@ func (c *Client) EnableSvix(ctx context.Context) (*clerk.SvixWebhook, error) {
 	if hasCode(err, "svix_app_exists") {
 		return c.SvixWebhooks.RefreshURL(ctx)
 	}
+	if err == nil {
+		settle(ctx)
+	}
 	return created, err
+}
+
+// DisableSvix turns off the Svix integration of the instance. Clerk deletes
+// the Svix app with its endpoints.
+func (c *Client) DisableSvix(ctx context.Context) error {
+	_, err := c.SvixWebhooks.Delete(ctx)
+	if err == nil {
+		settle(ctx)
+	}
+	return err
+}
+
+// settle waits until Clerk reads the new state of the integration. Without
+// the wait, a create directly after a delete fails with svix_app_exists, and
+// EnableSvix then takes over an app that no longer exists.
+func settle(ctx context.Context) {
+	select {
+	case <-ctx.Done():
+	case <-time.After(settleTime):
+	}
 }
 
 // svixApp logs in to the Svix app of the instance on the first call, and
