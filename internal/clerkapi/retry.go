@@ -101,13 +101,14 @@ func (t *retryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 }
 
 // retryAfter returns the wait before the next attempt: the Retry-After
-// seconds when Clerk sends them, else 1, 2, 4, 8, and 16 seconds.
+// seconds plus one when Clerk sends them, else 1, 2, 4, 8, and 16 seconds.
+// Clerk rounds the seconds down, and sends 0 in the last second of the limit.
 func retryAfter(header string, attempt int) time.Duration {
 	wait := time.Second << attempt
 	if s, err := strconv.Atoi(header); err == nil && s >= 0 {
 		// Cap the seconds before the multiplication: a large value
 		// overflows time.Duration and gives a negative wait.
-		wait = time.Duration(min(s, int(maxWait/time.Second))) * time.Second
+		wait = time.Duration(min(s, int(maxWait/time.Second))+1) * time.Second
 	}
 	return min(wait, maxWait)
 }

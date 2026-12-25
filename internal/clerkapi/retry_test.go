@@ -46,8 +46,8 @@ func TestRetryTransportRetries429(t *testing.T) {
 			t.Errorf("attempt %d sent body %q, want the original body", i+1, b)
 		}
 	}
-	if len(waits) != 2 || waits[0] != 2*time.Second {
-		t.Errorf("waits %v, want two waits of the Retry-After 2s", waits)
+	if len(waits) != 2 || waits[0] != 3*time.Second {
+		t.Errorf("waits %v, want two waits of 3s for a Retry-After of 2", waits)
 	}
 }
 
@@ -126,7 +126,8 @@ func TestRetryAfter(t *testing.T) {
 		{"", 0, time.Second},
 		{"", 3, 8 * time.Second},
 		{"", 10, maxWait},
-		{"5", 0, 5 * time.Second},
+		{"0", 0, time.Second},
+		{"5", 0, 6 * time.Second},
 		{"600", 0, maxWait},
 		{"soon", 1, 2 * time.Second},
 	}
