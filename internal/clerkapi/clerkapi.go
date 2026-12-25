@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
+	"sync"
 
 	"github.com/clerk/clerk-sdk-go/v2"
 	"github.com/clerk/clerk-sdk-go/v2/allowlistidentifier"
@@ -53,23 +55,39 @@ type Client struct {
 	OAuthApps        *oauthapplication.Client
 	SAMLConnections  *samlconnection.Client
 
+	// Platform is nil when the provider has no platform_api_key.
+	Platform *Platform
+
 	// backend serves the raw calls below for the endpoints that the SDK
-	// does not wrap yet.
+	// does not wrap yet. It is nil when the provider has no secret_key.
 	backend clerk.Backend
+
+	userAgent string
+	svixMu    sync.Mutex
+	svix      *svixSession
+}
+
+// HasSecretKey reports whether the client can call the Backend API.
+func (c *Client) HasSecretKey() bool { return c.backend != nil }
+
+func backendConfig(key, apiURL, version string) *clerk.BackendConfig {
+	cfg := &clerk.BackendConfig{
+		Key:        clerk.String(key),
+		HTTPClient: HTTPClient(),
+		CustomRequestHeaders: &clerk.CustomRequestHeaders{
+			Application: "terraform-provider-clerk/" + version,
+		},
+	}
+	if apiURL != "" {
+		cfg.URL = clerk.String(apiURL)
+	}
+	return cfg
 }
 
 // New builds a Client for one Clerk instance. An empty apiURL keeps the
 // default https://api.clerk.com/v1.
 func New(secretKey, apiURL, version string) *Client {
-	cfg := &clerk.ClientConfig{}
-	cfg.Key = clerk.String(secretKey)
-	cfg.HTTPClient = HTTPClient()
-	if apiURL != "" {
-		cfg.URL = clerk.String(apiURL)
-	}
-	cfg.CustomRequestHeaders = &clerk.CustomRequestHeaders{
-		Application: "terraform-provider-clerk/" + version,
-	}
+	cfg := &clerk.ClientConfig{BackendConfig: *backendConfig(secretKey, apiURL, version)}
 	return &Client{
 		JWTTemplates:     jwttemplate.NewClient(cfg),
 		RedirectURLs:     redirecturl.NewClient(cfg),
@@ -90,16 +108,19 @@ func New(secretKey, apiURL, version string) *Client {
 		OAuthApps:        oauthapplication.NewClient(cfg),
 		SAMLConnections:  samlconnection.NewClient(cfg),
 		backend:          clerk.NewBackend(&cfg.BackendConfig),
+		userAgent:        cfg.CustomRequestHeaders.Application,
 	}
 }
 
-// Instance is the response of GET /instance. The SDK (v2.8.0) does not
+// Instance is the response of GET /instance. The SDK (v2.12.0) does not
 // wrap this endpoint; remove this raw call when it does.
 type Instance struct {
 	clerk.APIResource
-	ID              string   `json:"id"`
-	EnvironmentType string   `json:"environment_type"`
-	AllowedOrigins  []string `json:"allowed_origins"`
+	ID                        string   `json:"id"`
+	EnvironmentType           string   `json:"environment_type"`
+	AllowedOrigins            []string `json:"allowed_origins"`
+	AllowedSubdomains         []string `json:"allowed_subdomains"`
+	SubdomainAllowlistEnabled bool     `json:"subdomain_allowlist_enabled"`
 }
 
 // GetInstance calls GET /instance.
@@ -166,6 +187,15 @@ func (c *Client) UpdateAPIKey(ctx context.Context, id string, p *apikey.UpdatePa
 // 404. Read uses it to drop a deleted resource from state, and Delete uses
 // it to treat an already-deleted resource as success.
 func IsNotFound(err error) bool {
+	var svixErr *svixError
+	if errors.As(err, &svixErr) {
+		return svixErr.status == http.StatusNotFound
+	}
 	var apiErr *clerk.APIErrorResponse
-	return errors.As(err, &apiErr) && apiErr.HTTPStatusCode == http.StatusNotFound
+	return errors.As(err, &apiErr) && apiErr.HTTPStatusCode == http.StatusNotFound || hasCode(err, "svix_app_missing")
+}
+
+func hasCode(err error, code string) bool {
+	var apiErr *clerk.APIErrorResponse
+	return errors.As(err, &apiErr) && slices.ContainsFunc(apiErr.Errors, func(e clerk.Error) bool { return e.Code == code })
 }

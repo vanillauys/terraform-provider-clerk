@@ -1,7 +1,5 @@
 // Package instanceorgsettings provides the
-// clerk_instance_organization_settings singleton. Like the restrictions
-// resource, Read uses an empty PATCH: it returns the current object without
-// a change, so the resource has real drift detection.
+// clerk_instance_organization_settings singleton.
 //
 // The API accepts role IDs (creator_role_id, domains_default_role_id) but
 // returns role NAMES. The id inputs are therefore write-only, and the names
@@ -11,8 +9,6 @@ package instanceorgsettings
 import (
 	"context"
 
-	"github.com/clerk/clerk-sdk-go/v2"
-	sdkinstancesettings "github.com/clerk/clerk-sdk-go/v2/instancesettings"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -36,18 +32,20 @@ type orgSettingsResource struct {
 }
 
 type resourceModel struct {
-	ID                     types.String `tfsdk:"id"`
-	Enabled                types.Bool   `tfsdk:"enabled"`
-	MaxAllowedMemberships  types.Int64  `tfsdk:"max_allowed_memberships"`
-	AdminDeleteEnabled     types.Bool   `tfsdk:"admin_delete_enabled"`
-	DomainsEnabled         types.Bool   `tfsdk:"domains_enabled"`
-	DomainsEnrollmentModes types.Set    `tfsdk:"domains_enrollment_modes"`
-	CreatorRoleID          types.String `tfsdk:"creator_role_id"`
-	DomainsDefaultRoleID   types.String `tfsdk:"domains_default_role_id"`
-	CreatorRole            types.String `tfsdk:"creator_role"`
-	DomainsDefaultRole     types.String `tfsdk:"domains_default_role"`
-	MaxAllowedRoles        types.Int64  `tfsdk:"max_allowed_roles"`
-	MaxAllowedPermissions  types.Int64  `tfsdk:"max_allowed_permissions"`
+	ID                         types.String `tfsdk:"id"`
+	Enabled                    types.Bool   `tfsdk:"enabled"`
+	MaxAllowedMemberships      types.Int64  `tfsdk:"max_allowed_memberships"`
+	AdminDeleteEnabled         types.Bool   `tfsdk:"admin_delete_enabled"`
+	DomainsEnabled             types.Bool   `tfsdk:"domains_enabled"`
+	DomainsEnrollmentModes     types.Set    `tfsdk:"domains_enrollment_modes"`
+	SlugDisabled               types.Bool   `tfsdk:"slug_disabled"`
+	ForceOrganizationSelection types.Bool   `tfsdk:"force_organization_selection"`
+	CreatorRoleID              types.String `tfsdk:"creator_role_id"`
+	DomainsDefaultRoleID       types.String `tfsdk:"domains_default_role_id"`
+	CreatorRole                types.String `tfsdk:"creator_role"`
+	DomainsDefaultRole         types.String `tfsdk:"domains_default_role"`
+	MaxAllowedRoles            types.Int64  `tfsdk:"max_allowed_roles"`
+	MaxAllowedPermissions      types.Int64  `tfsdk:"max_allowed_permissions"`
 }
 
 func NewResource() resource.Resource { return &orgSettingsResource{} }
@@ -94,6 +92,17 @@ func (r *orgSettingsResource) Schema(_ context.Context, _ resource.SchemaRequest
 				ElementType: types.StringType,
 				Description: "Enrollment modes for verified domains: `manual_invitation` and/or `automatic_invitation`, `automatic_suggestion`.",
 			},
+			"slug_disabled": schema.BoolAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "Turn off organization slugs.",
+			},
+			"force_organization_selection": schema.BoolAttribute{
+				Optional: true,
+				Computed: true,
+				Description: "Require each user to have an active organization, so users have no personal account. " +
+					"If you do not set it, the provider keeps the value of the instance.",
+			},
 			"creator_role_id": schema.StringAttribute{
 				Optional: true,
 				Description: "Role id for the organization creator. Clerk returns the role name, " +
@@ -132,42 +141,28 @@ func (r *orgSettingsResource) Configure(_ context.Context, req resource.Configur
 	}
 }
 
-func updateParams(ctx context.Context, m resourceModel, diags *diag.Diagnostics) *sdkinstancesettings.UpdateOrganizationSettingsParams {
-	p := &sdkinstancesettings.UpdateOrganizationSettingsParams{}
-	if !m.Enabled.IsNull() && !m.Enabled.IsUnknown() {
-		p.Enabled = clerk.Bool(m.Enabled.ValueBool())
-	}
-	if !m.MaxAllowedMemberships.IsNull() && !m.MaxAllowedMemberships.IsUnknown() {
-		p.MaxAllowedMemberships = clerk.Int64(m.MaxAllowedMemberships.ValueInt64())
-	}
-	if !m.AdminDeleteEnabled.IsNull() && !m.AdminDeleteEnabled.IsUnknown() {
-		p.AdminDeleteEnabled = clerk.Bool(m.AdminDeleteEnabled.ValueBool())
-	}
-	if !m.DomainsEnabled.IsNull() && !m.DomainsEnabled.IsUnknown() {
-		p.DomainsEnabled = clerk.Bool(m.DomainsEnabled.ValueBool())
-	}
-	if !m.DomainsEnrollmentModes.IsNull() && !m.DomainsEnrollmentModes.IsUnknown() {
-		var modes []string
-		diags.Append(m.DomainsEnrollmentModes.ElementsAs(ctx, &modes, false)...)
-		p.DomainsEnrollmentModes = &modes
-	}
-	if !m.CreatorRoleID.IsNull() && !m.CreatorRoleID.IsUnknown() {
-		p.CreatorRoleID = clerk.String(m.CreatorRoleID.ValueString())
-	}
-	if !m.DomainsDefaultRoleID.IsNull() && !m.DomainsDefaultRoleID.IsUnknown() {
-		p.DomainsDefaultRoleID = clerk.String(m.DomainsDefaultRoleID.ValueString())
-	}
-	return p
+func updateBody(m resourceModel) clerkapi.Body {
+	body := clerkapi.Body{}
+	tfutil.SetKnown(body, "enabled", m.Enabled)
+	tfutil.SetKnown(body, "max_allowed_memberships", m.MaxAllowedMemberships)
+	tfutil.SetKnown(body, "admin_delete_enabled", m.AdminDeleteEnabled)
+	tfutil.SetKnown(body, "domains_enabled", m.DomainsEnabled)
+	tfutil.SetKnown(body, "domains_enrollment_modes", m.DomainsEnrollmentModes)
+	tfutil.SetKnown(body, "creator_role_id", m.CreatorRoleID)
+	tfutil.SetKnown(body, "domains_default_role_id", m.DomainsDefaultRoleID)
+	tfutil.SetKnown(body, "slug_disabled", m.SlugDisabled)
+	tfutil.SetKnown(body, "force_organization_selection", m.ForceOrganizationSelection)
+	return body
 }
 
-func flatten(ctx context.Context, res *clerk.OrganizationSettings, m *resourceModel, diags *diag.Diagnostics) {
+func flatten(res *clerkapi.OrganizationSettings, m *resourceModel) {
 	m.Enabled = types.BoolValue(res.Enabled)
 	m.MaxAllowedMemberships = types.Int64Value(res.MaxAllowedMemberships)
 	m.AdminDeleteEnabled = types.BoolValue(res.AdminDeleteEnabled)
 	m.DomainsEnabled = types.BoolValue(res.DomainsEnabled)
-	modes, d := types.SetValueFrom(ctx, types.StringType, res.DomainsEnrollmentModes)
-	diags.Append(d...)
-	m.DomainsEnrollmentModes = modes
+	m.DomainsEnrollmentModes = tfutil.StringSet(res.DomainsEnrollmentModes)
+	m.SlugDisabled = types.BoolValue(res.SlugDisabled)
+	m.ForceOrganizationSelection = types.BoolValue(res.ForceOrganizationSelection)
 	m.CreatorRole = types.StringValue(res.CreatorRole)
 	m.DomainsDefaultRole = types.StringValue(res.DomainsDefaultRole)
 	m.MaxAllowedRoles = types.Int64Value(res.MaxAllowedRoles)
@@ -175,16 +170,12 @@ func flatten(ctx context.Context, res *clerk.OrganizationSettings, m *resourceMo
 }
 
 func (r *orgSettingsResource) apply(ctx context.Context, plan *resourceModel, diags *diag.Diagnostics) {
-	params := updateParams(ctx, *plan, diags)
-	if diags.HasError() {
-		return
-	}
-	res, err := r.client.InstanceSettings.UpdateOrganizationSettings(ctx, params)
+	res, err := r.client.UpdateOrganizationSettings(ctx, updateBody(*plan))
 	if err != nil {
 		diags.AddError("Updating instance organization settings", err.Error())
 		return
 	}
-	flatten(ctx, res, plan, diags)
+	flatten(res, plan)
 	instance, err := r.client.GetInstance(ctx)
 	if err != nil {
 		diags.AddError("Reading instance", err.Error())
@@ -212,13 +203,12 @@ func (r *orgSettingsResource) Read(ctx context.Context, req resource.ReadRequest
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	// An empty PATCH returns the current object without a change.
-	res, err := r.client.InstanceSettings.UpdateOrganizationSettings(ctx, &sdkinstancesettings.UpdateOrganizationSettingsParams{})
+	res, err := r.client.GetOrganizationSettings(ctx)
 	if err != nil {
 		resp.Diagnostics.AddError("Reading instance organization settings", err.Error())
 		return
 	}
-	flatten(ctx, res, &state, &resp.Diagnostics)
+	flatten(res, &state)
 	instance, err := r.client.GetInstance(ctx)
 	if err != nil {
 		resp.Diagnostics.AddError("Reading instance", err.Error())

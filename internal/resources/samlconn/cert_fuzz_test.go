@@ -21,15 +21,15 @@ func FuzzCertBody(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, der []byte) {
 		bare := base64.StdEncoding.EncodeToString(der)
-		body := certBody(bare)
+		body := CertBody(bare)
 		if body != bare {
 			t.Fatalf("certBody(%q) = %q, want the bare base64 unchanged", bare, body)
 		}
 		pem := "-----BEGIN CERTIFICATE-----\n" + wrap(bare, 64) + "-----END CERTIFICATE-----\n"
-		if got := certBody(pem); got != body {
+		if got := CertBody(pem); got != body {
 			t.Fatalf("certBody(PEM) = %q, want %q", got, body)
 		}
-		if got := certBody(body); got != body {
+		if got := CertBody(body); got != body {
 			t.Fatalf("certBody is not idempotent: %q then %q", body, got)
 		}
 		if strings.ContainsAny(body, " \t\r\n-") {
@@ -52,14 +52,14 @@ func FuzzCertBodyText(f *testing.F) {
 		if !utf8.ValidString(in) {
 			t.Skip("certBody gets valid UTF-8 only")
 		}
-		body := certBody(in)
+		body := CertBody(in)
 		if strings.ContainsAny(body, " \t\r\n") {
 			t.Fatalf("certBody(%q) = %q, want no whitespace", in, body)
 		}
 		// The armor can form again from two halves around the removed
 		// header, so a second pass can remove more. A third pass must not.
-		twice := certBody(body)
-		if certBody(twice) != twice {
+		twice := CertBody(body)
+		if CertBody(twice) != twice {
 			t.Fatalf("certBody does not settle for %q", in)
 		}
 	})

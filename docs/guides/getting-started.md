@@ -24,7 +24,7 @@ terraform {
   required_providers {
     clerk = {
       source  = "vanillauys/clerk"
-      version = "~> 0.7"
+      version = "~> 0.8"
     }
   }
 }
@@ -71,9 +71,10 @@ from state.
 
 ## Rate limits
 
-The Backend API rate-limits requests per secret key. A very large apply
-can hit the limit; the provider surfaces the API error as-is. Split very
-large changes, or apply them again after a short wait.
+The Backend API rate-limits requests per secret key. When a large apply
+reaches the limit, the provider waits and sends the request again. If the
+limit stays for about 30 seconds, the apply fails with the API error. Apply
+again after a short wait.
 
 ## Next steps
 
