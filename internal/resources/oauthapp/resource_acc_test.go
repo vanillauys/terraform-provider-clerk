@@ -3,6 +3,7 @@ package oauthapp_test
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -71,6 +72,83 @@ resource "clerk_oauth_application" "test" {
 					resource.TestCheckResourceAttr("clerk_oauth_application.test", "scopes", "email profile"),
 					checkDefaults,
 				),
+			},
+		},
+	})
+}
+
+func TestAccOAuthApplication_redirectURIs(t *testing.T) {
+	name := acctest.RandomName("tf-acc-oauth")
+	const address = "clerk_oauth_application.test"
+	config := func(body string) string {
+		return fmt.Sprintf(`
+resource "clerk_oauth_application" "test" {
+  name = %q
+  %s
+}
+`, name, body)
+	}
+	checkFlags := func(want bool) resource.TestCheckFunc {
+		return func(s *terraform.State) error {
+			c, err := acctest.ClientFromEnv()
+			if err != nil {
+				return err
+			}
+			app, err := c.GetOAuthApplication(context.Background(), s.RootModule().Resources[address].Primary.ID)
+			if err != nil {
+				return err
+			}
+			if app.PKCERequired != want || app.DeviceAuthorizationGrantEnabled != want {
+				return fmt.Errorf("application holds pkce=%t device=%t, want %t", app.PKCERequired, app.DeviceAuthorizationGrantEnabled, want)
+			}
+			return nil
+		}
+	}
+	empty := resource.ConfigPlanChecks{
+		PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+	}
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { acctest.PreCheck(t) },
+		ProtoV6ProviderFactories: acctest.ProviderFactories(),
+		CheckDestroy:             checkDestroy,
+		Steps: []resource.TestStep{
+			{
+				Config: config(`callback_url  = "https://a.example.com/cb"
+  redirect_uris = ["https://a.example.com/cb"]`),
+				ExpectError: regexp.MustCompile("Conflicting attributes"),
+			},
+			{
+				Config: config(`redirect_uris = ["https://a.example.com/cb", "https://b.example.com/cb"]
+  pkce_required = true
+  device_authorization_grant_enabled = true`),
+				ConfigPlanChecks: empty,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(address, "redirect_uris.#", "2"),
+					checkFlags(true),
+				),
+			},
+			{
+				ResourceName:            address,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"client_secret", "scopes"},
+			},
+			{
+				// The two flags revert to false on the server.
+				Config:           config(`redirect_uris = ["https://b.example.com/cb"]`),
+				ConfigPlanChecks: empty,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(address, "redirect_uris.#", "1"),
+					resource.TestCheckResourceAttr(address, "callback_url", "https://b.example.com/cb"),
+					resource.TestCheckNoResourceAttr(address, "pkce_required"),
+					checkFlags(false),
+				),
+			},
+			{
+				// The move back to the deprecated attribute works too.
+				Config:           config(`callback_url = "https://c.example.com/cb"`),
+				ConfigPlanChecks: empty,
+				Check:            resource.TestCheckTypeSetElemAttr(address, "redirect_uris.*", "https://c.example.com/cb"),
 			},
 		},
 	})

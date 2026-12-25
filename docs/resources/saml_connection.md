@@ -3,12 +3,12 @@
 page_title: "clerk_saml_connection Resource - clerk"
 subcategory: ""
 description: |-
-  A SAML connection for enterprise SSO.
+  A SAML connection for enterprise SSO. Clerk deprecated this API: use clerk_enterprise_connection for a new connection.
 ---
 
 # clerk_saml_connection (Resource)
 
-A SAML connection for enterprise SSO.
+A SAML connection for enterprise SSO. Clerk deprecated this API: use `clerk_enterprise_connection` for a new connection.
 
 ## Example Usage
 

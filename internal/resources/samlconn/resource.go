@@ -58,7 +58,9 @@ func (r *samlResource) Metadata(_ context.Context, req resource.MetadataRequest,
 
 func (r *samlResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "A SAML connection for enterprise SSO.",
+		DeprecationMessage: "Use clerk_enterprise_connection instead. Clerk deprecated the SAML connections API.",
+		Description: "A SAML connection for enterprise SSO. Clerk deprecated this API: use " +
+			"`clerk_enterprise_connection` for a new connection.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:    true,
@@ -174,7 +176,7 @@ func flatten(s *clerk.SAMLConnection, m *resourceModel) {
 	// Clerk stores the certificate as bare base64. Keep a PEM value from the
 	// config or the state when it encodes the same certificate.
 	if s.IdpCertificate == nil || m.IdpCertificate.IsNull() || m.IdpCertificate.IsUnknown() ||
-		certBody(m.IdpCertificate.ValueString()) != certBody(*s.IdpCertificate) {
+		CertBody(m.IdpCertificate.ValueString()) != CertBody(*s.IdpCertificate) {
 		m.IdpCertificate = types.StringPointerValue(s.IdpCertificate)
 	}
 	m.IdpMetadataURL = types.StringPointerValue(s.IdpMetadataURL)
@@ -188,9 +190,9 @@ func flatten(s *clerk.SAMLConnection, m *resourceModel) {
 	m.SPMetadataURL = types.StringValue(s.SPMetadataURL)
 }
 
-// certBody returns the base64 body of a certificate: without the PEM
+// CertBody returns the base64 body of a certificate: without the PEM
 // header, the PEM footer, and the whitespace.
-func certBody(c string) string {
+func CertBody(c string) string {
 	c = strings.ReplaceAll(c, "-----BEGIN CERTIFICATE-----", "")
 	c = strings.ReplaceAll(c, "-----END CERTIFICATE-----", "")
 	return strings.Join(strings.Fields(c), "")

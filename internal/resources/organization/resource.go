@@ -3,11 +3,8 @@ package organization
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
-	"github.com/clerk/clerk-sdk-go/v2"
-	sdkorganization "github.com/clerk/clerk-sdk-go/v2/organization"
 	"github.com/hashicorp/terraform-plugin-framework-jsontypes/jsontypes"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -35,14 +32,17 @@ type organizationResource struct {
 }
 
 type resourceModel struct {
-	ID                    types.String         `tfsdk:"id"`
-	Name                  types.String         `tfsdk:"name"`
-	Slug                  types.String         `tfsdk:"slug"`
-	MaxAllowedMemberships types.Int64          `tfsdk:"max_allowed_memberships"`
-	AdminDeleteEnabled    types.Bool           `tfsdk:"admin_delete_enabled"`
-	CreatedBy             types.String         `tfsdk:"created_by"`
-	PublicMetadata        jsontypes.Normalized `tfsdk:"public_metadata"`
-	PrivateMetadata       jsontypes.Normalized `tfsdk:"private_metadata"`
+	ID                            types.String         `tfsdk:"id"`
+	Name                          types.String         `tfsdk:"name"`
+	Slug                          types.String         `tfsdk:"slug"`
+	MaxAllowedMemberships         types.Int64          `tfsdk:"max_allowed_memberships"`
+	AdminDeleteEnabled            types.Bool           `tfsdk:"admin_delete_enabled"`
+	CreatedBy                     types.String         `tfsdk:"created_by"`
+	PublicMetadata                jsontypes.Normalized `tfsdk:"public_metadata"`
+	PrivateMetadata               jsontypes.Normalized `tfsdk:"private_metadata"`
+	RoleSetKey                    types.String         `tfsdk:"role_set_key"`
+	SelfServeSSOEnabled           types.Bool           `tfsdk:"self_serve_sso_enabled"`
+	SelfServeDirectorySyncEnabled types.Bool           `tfsdk:"self_serve_directory_sync_enabled"`
 }
 
 func NewResource() resource.Resource { return &organizationResource{} }
@@ -117,6 +117,22 @@ func (r *organizationResource) Schema(_ context.Context, _ resource.SchemaReques
 				Default:     stringdefault.StaticString("{}"),
 				Description: "JSON object, visible to the backend only. Defaults to `{}`.",
 			},
+			"role_set_key": schema.StringAttribute{
+				Optional: true,
+				Description: "Key of the role set of the organization (see `clerk_role_set`). If you do not set it, " +
+					"the provider does not manage it. If you remove it, the organization goes back to the " +
+					"initial role set of the instance.",
+			},
+			"self_serve_sso_enabled": schema.BoolAttribute{
+				Optional: true,
+				Description: "Let the admins of the organization set up enterprise SSO. If you do not set it, " +
+					"the provider does not manage it. If you remove it, it becomes `false`.",
+			},
+			"self_serve_directory_sync_enabled": schema.BoolAttribute{
+				Optional: true,
+				Description: "Let the admins of the organization set up directory sync (SCIM). If you do not set it, " +
+					"the provider does not manage it. If you remove it, it becomes `false`.",
+			},
 		},
 	}
 }
@@ -129,14 +145,20 @@ func (r *organizationResource) Configure(_ context.Context, req resource.Configu
 	}
 }
 
-func metadataValue(raw json.RawMessage) jsontypes.Normalized {
-	if len(raw) == 0 || string(raw) == "null" {
-		return jsontypes.NewNormalizedValue("{}")
+// flatten copies the organization into the model. The provider does not
+// manage a null role set or self-serve flag, so these stay null. An import
+// has no config yet: it takes each value that is not the default.
+func flatten(o *clerkapi.Organization, m *resourceModel) {
+	imported := m.Name.IsNull()
+	if imported || !m.RoleSetKey.IsNull() {
+		m.RoleSetKey = tfutil.NullIfEmpty(o.RoleSetKey)
 	}
-	return jsontypes.NewNormalizedValue(string(raw))
-}
-
-func flatten(o *clerk.Organization, m *resourceModel) {
+	if !m.SelfServeSSOEnabled.IsNull() || (imported && o.SelfServeSSOEnabled) {
+		m.SelfServeSSOEnabled = types.BoolValue(o.SelfServeSSOEnabled)
+	}
+	if !m.SelfServeDirectorySyncEnabled.IsNull() || (imported && o.SelfServeDirectorySyncEnabled) {
+		m.SelfServeDirectorySyncEnabled = types.BoolValue(o.SelfServeDirectorySyncEnabled)
+	}
 	m.ID = types.StringValue(o.ID)
 	m.Name = types.StringValue(o.Name)
 	m.Slug = types.StringValue(o.Slug)
@@ -147,46 +169,19 @@ func flatten(o *clerk.Organization, m *resourceModel) {
 	} else {
 		m.CreatedBy = types.StringValue(o.CreatedBy)
 	}
-	m.PublicMetadata = metadataValue(o.PublicMetadata)
-	m.PrivateMetadata = metadataValue(o.PrivateMetadata)
+	m.PublicMetadata = tfutil.MetadataValue(o.PublicMetadata)
+	m.PrivateMetadata = tfutil.MetadataValue(o.PrivateMetadata)
 }
 
-func rawMessage(v jsontypes.Normalized) *json.RawMessage {
-	raw := json.RawMessage(v.ValueString())
-	return &raw
-}
-
-func updateParams(m resourceModel) *sdkorganization.UpdateParams {
-	p := &sdkorganization.UpdateParams{
-		Name: clerk.String(m.Name.ValueString()),
-	}
-	if !m.Slug.IsNull() && !m.Slug.IsUnknown() {
-		p.Slug = clerk.String(m.Slug.ValueString())
-	}
-	if !m.MaxAllowedMemberships.IsNull() && !m.MaxAllowedMemberships.IsUnknown() {
-		p.MaxAllowedMemberships = clerk.Int64(m.MaxAllowedMemberships.ValueInt64())
-	}
-	if !m.AdminDeleteEnabled.IsNull() && !m.AdminDeleteEnabled.IsUnknown() {
-		p.AdminDeleteEnabled = clerk.Bool(m.AdminDeleteEnabled.ValueBool())
-	}
-	return p
-}
-
-// metadataParams builds the replace-metadata request for the configured
-// metadata fields, or returns nil when the config manages neither.
-// Terraform state is declarative, so a replace (not a merge) is correct.
-func metadataParams(m resourceModel) *sdkorganization.ReplaceMetadataParams {
-	p := &sdkorganization.ReplaceMetadataParams{}
-	if !m.PublicMetadata.IsNull() && !m.PublicMetadata.IsUnknown() {
-		p.PublicMetadata = rawMessage(m.PublicMetadata)
-	}
-	if !m.PrivateMetadata.IsNull() && !m.PrivateMetadata.IsUnknown() {
-		p.PrivateMetadata = rawMessage(m.PrivateMetadata)
-	}
-	if p.PublicMetadata == nil && p.PrivateMetadata == nil {
-		return nil
-	}
-	return p
+// updateBody has the fields that only the update endpoint accepts, plus
+// role_set_key. The state is empty on create.
+func updateBody(plan, state resourceModel) clerkapi.Body {
+	body := clerkapi.Body{}
+	tfutil.SetKnown(body, "admin_delete_enabled", plan.AdminDeleteEnabled)
+	tfutil.SetKnown(body, "role_set_key", plan.RoleSetKey)
+	tfutil.SetOrReset(body, "self_serve_sso_enabled", plan.SelfServeSSOEnabled, state.SelfServeSSOEnabled, false)
+	tfutil.SetOrReset(body, "self_serve_directory_sync_enabled", plan.SelfServeDirectorySyncEnabled, state.SelfServeDirectorySyncEnabled, false)
+	return body
 }
 
 func (r *organizationResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -195,40 +190,28 @@ func (r *organizationResource) Create(ctx context.Context, req resource.CreateRe
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	params := &sdkorganization.CreateParams{
-		Name: clerk.String(plan.Name.ValueString()),
-	}
-	if !plan.Slug.IsNull() && !plan.Slug.IsUnknown() {
-		params.Slug = clerk.String(plan.Slug.ValueString())
-	}
-	if !plan.MaxAllowedMemberships.IsNull() && !plan.MaxAllowedMemberships.IsUnknown() {
-		params.MaxAllowedMemberships = clerk.Int64(plan.MaxAllowedMemberships.ValueInt64())
-	}
-	if !plan.CreatedBy.IsNull() && !plan.CreatedBy.IsUnknown() {
-		params.CreatedBy = clerk.String(plan.CreatedBy.ValueString())
-	}
-	if !plan.PublicMetadata.IsNull() && !plan.PublicMetadata.IsUnknown() {
-		params.PublicMetadata = rawMessage(plan.PublicMetadata)
-	}
-	if !plan.PrivateMetadata.IsNull() && !plan.PrivateMetadata.IsUnknown() {
-		params.PrivateMetadata = rawMessage(plan.PrivateMetadata)
-	}
-	created, err := r.client.Organizations.Create(ctx, params)
+	body := clerkapi.Body{}
+	tfutil.SetKnown(body, "name", plan.Name)
+	tfutil.SetKnown(body, "slug", plan.Slug)
+	tfutil.SetKnown(body, "max_allowed_memberships", plan.MaxAllowedMemberships)
+	tfutil.SetKnown(body, "created_by", plan.CreatedBy)
+	tfutil.SetKnown(body, "public_metadata", plan.PublicMetadata)
+	tfutil.SetKnown(body, "private_metadata", plan.PrivateMetadata)
+	tfutil.SetKnown(body, "role_set_key", plan.RoleSetKey)
+	created, err := r.client.CreateOrganization(ctx, body)
 	if err != nil {
 		resp.Diagnostics.AddError("Creating organization", err.Error())
 		return
 	}
-	// admin_delete_enabled exists only on the update endpoint. Clerk creates
-	// the organization with the default, so the update runs only for false.
-	if !plan.AdminDeleteEnabled.IsUnknown() && plan.AdminDeleteEnabled.ValueBool() != created.AdminDeleteEnabled {
-		updated, err := r.client.Organizations.Update(ctx, created.ID, &sdkorganization.UpdateParams{
-			AdminDeleteEnabled: clerk.Bool(plan.AdminDeleteEnabled.ValueBool()),
-		})
+	// Clerk creates the organization with the defaults of the other fields,
+	// so the update runs only for another value.
+	if plan.AdminDeleteEnabled.ValueBool() != created.AdminDeleteEnabled ||
+		plan.SelfServeSSOEnabled.ValueBool() != created.SelfServeSSOEnabled ||
+		plan.SelfServeDirectorySyncEnabled.ValueBool() != created.SelfServeDirectorySyncEnabled {
+		updated, err := r.client.UpdateOrganization(ctx, created.ID, updateBody(plan, plan))
 		if err != nil {
-			// Keep the first response: on an error, the SDK returns an empty
-			// organization without an id.
 			r.recordPartialCreate(ctx, created, &plan, &resp.Diagnostics, resp)
-			resp.Diagnostics.AddError("Setting admin_delete_enabled after create", err.Error())
+			resp.Diagnostics.AddError("Updating organization after create", err.Error())
 			return
 		}
 		created = updated
@@ -240,7 +223,7 @@ func (r *organizationResource) Create(ctx context.Context, req resource.CreateRe
 // recordPartialCreate keeps the created id in state when the follow-up
 // update fails, so the next apply converges instead of leaking the
 // organization.
-func (r *organizationResource) recordPartialCreate(ctx context.Context, created *clerk.Organization, plan *resourceModel, diags *diag.Diagnostics, resp *resource.CreateResponse) {
+func (r *organizationResource) recordPartialCreate(ctx context.Context, created *clerkapi.Organization, plan *resourceModel, diags *diag.Diagnostics, resp *resource.CreateResponse) {
 	if created == nil || created.ID == "" {
 		return
 	}
@@ -254,7 +237,7 @@ func (r *organizationResource) Read(ctx context.Context, req resource.ReadReques
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	o, err := r.client.Organizations.Get(ctx, state.ID.ValueString())
+	o, err := r.client.GetOrganization(ctx, state.ID.ValueString())
 	if clerkapi.IsNotFound(err) {
 		resp.Diagnostics.AddWarning("Organization not found",
 			fmt.Sprintf("organization %s no longer exists; removing it from state", state.ID.ValueString()))
@@ -265,27 +248,59 @@ func (r *organizationResource) Read(ctx context.Context, req resource.ReadReques
 		resp.Diagnostics.AddError("Reading organization", err.Error())
 		return
 	}
+	imported := state.Name.IsNull()
 	flatten(o, &state)
+	if imported && !state.RoleSetKey.IsNull() {
+		// Clerk returns the initial role set for an organization without its own.
+		initial, err := r.client.InitialRoleSetKey(ctx)
+		if err != nil {
+			resp.Diagnostics.AddError("Reading the initial role set", err.Error())
+			return
+		}
+		if state.RoleSetKey.ValueString() == initial {
+			state.RoleSetKey = types.StringNull()
+		}
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
 func (r *organizationResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan resourceModel
+	var plan, state resourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	updated, err := r.client.Organizations.Update(ctx, plan.ID.ValueString(), updateParams(plan))
-	if err != nil {
+	body := updateBody(plan, state)
+	tfutil.SetKnown(body, "name", plan.Name)
+	tfutil.SetKnown(body, "slug", plan.Slug)
+	tfutil.SetKnown(body, "max_allowed_memberships", plan.MaxAllowedMemberships)
+	if plan.RoleSetKey.IsNull() && !state.RoleSetKey.IsNull() {
+		// Clerk ignores a null role_set_key.
+		initial, err := r.client.InitialRoleSetKey(ctx)
+		if err != nil {
+			resp.Diagnostics.AddError("Reading the initial role set", err.Error())
+			return
+		}
+		body["role_set_key"] = initial
+	}
+	if _, err := r.client.UpdateOrganization(ctx, plan.ID.ValueString(), body); err != nil {
 		resp.Diagnostics.AddError("Updating organization", err.Error())
 		return
 	}
-	if mp := metadataParams(plan); mp != nil {
-		updated, err = r.client.Organizations.ReplaceMetadata(ctx, plan.ID.ValueString(), mp)
-		if err != nil {
-			resp.Diagnostics.AddError("Replacing organization metadata", err.Error())
-			return
-		}
+	// Terraform state is declarative, so a replace (not a merge) is correct.
+	metadata := clerkapi.Body{}
+	tfutil.SetKnown(metadata, "public_metadata", plan.PublicMetadata)
+	tfutil.SetKnown(metadata, "private_metadata", plan.PrivateMetadata)
+	if _, err := r.client.ReplaceOrganizationMetadata(ctx, plan.ID.ValueString(), metadata); err != nil {
+		resp.Diagnostics.AddError("Replacing organization metadata", err.Error())
+		return
+	}
+	// The metadata response does not have role_set_key.
+	updated, err := r.client.GetOrganization(ctx, plan.ID.ValueString())
+	if err != nil {
+		resp.Diagnostics.AddError("Reading organization after update", err.Error())
+		return
 	}
 	flatten(updated, &plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)

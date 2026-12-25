@@ -9,8 +9,8 @@ description: |-
 
 ## The provider credential
 
-The `secret_key` of the provider is the most powerful credential: it
-controls the whole instance. Keep it out of committed files. Two safe
+The `secret_key` of the provider controls the whole instance, and the
+`platform_api_key` controls each application of the workspace. Keep them out of committed files. Two safe
 patterns:
 
 ```sh
@@ -37,11 +37,20 @@ These attributes carry real secrets:
 | `clerk_machine.secret_key` | Same. |
 | `clerk_oauth_application.client_secret` | Create-once; an import cannot recover it. |
 | `clerk_jwt_template.signing_key` | Clerk never returns it; the state keeps your input. Use `signing_key_wo` to keep it out. |
+| `clerk_application.instances[*].secret_key` | Read keeps it fresh; an import recovers it. |
+| `clerk_enterprise_connection.oidc.client_secret` | Clerk never returns it; the state keeps your input. |
+| `clerk_directory.api_key` | Create-once; an import cannot recover it. |
 | `clerk_webhook.svix_url` | A short-lived dashboard login link. |
 
 The provider marks them `sensitive`, so plans redact them. The state file
 does not: treat the state itself as a secret. Store it encrypted, restrict
 access to it, and never commit it.
+
+## Keep the password of a user out of the state
+
+`clerk_user` has only the write-only form: `password_wo`, or
+`password_digest_wo` with `password_hasher`. Change `password_wo_version` to
+send a new password.
 
 ## Keep the signing key out of the state
 
