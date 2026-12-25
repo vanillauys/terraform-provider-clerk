@@ -17,14 +17,15 @@ import (
 
 // previousRelease is the release that writes the state. Move it to the new
 // version after each minor release.
-const previousRelease = "0.9.0"
+const previousRelease = "0.10.0"
 
 // TestAccUpgradeFromPrevious applies one config with every resource that has
 // a server-side read, with the previous release from the registry. Then it
 // plans the same config with this build and expects an empty plan. The
 // organization settings and the restrictions are in the config because their
 // schema changed; the acctest helpers restore them afterwards. The instance
-// settings and the webhook stay out: the test cannot restore them.
+// settings stay out: the test cannot restore them. The webhook needs an
+// instance with the integration off, as TestAccWebhook_basic does.
 func TestAccUpgradeFromPrevious(t *testing.T) {
 	if os.Getenv("TF_ACC") == "" {
 		t.Skip("TF_ACC not set")
@@ -169,8 +170,6 @@ resource "clerk_enterprise_connection" "test" {
   name         = "%[1]s-ent"
   provider_key = "saml_okta"
   domains      = ["%[2]s.com"]
-  # 0.9.0 loses the restrictions when both writes run at the same time.
-  depends_on = [clerk_instance_restrictions.test]
 }
 
 resource "clerk_user" "test" {
@@ -201,6 +200,15 @@ resource "clerk_instance_protect" "test" {
 
 resource "clerk_instance_communication" "test" {
   blocked_country_codes = %[7]s
+}
+
+resource "clerk_webhook" "test" {}
+
+resource "clerk_webhook_endpoint" "test" {
+  url         = "https://%[2]s.example.com/webhooks/clerk"
+  description = "upgrade"
+  event_types = ["user.created"]
+  depends_on  = [clerk_webhook.test]
 }
 `, name, suffix, user, acctest.RandomPhone(), oauth.PKCERequired, protect.RulesEnabled, codes)
 
