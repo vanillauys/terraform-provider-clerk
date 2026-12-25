@@ -12,19 +12,24 @@
 
 Manage the configuration of a [Clerk](https://clerk.com) instance as code,
 with Terraform or OpenTofu. Declare your JWT templates, sign-up rules,
-domains, organizations, roles, and SSO connections. `terraform apply`
+domains, organizations, roles, users, and SSO connections. `terraform apply`
 creates them, and the next plan shows each change that someone made in the
 dashboard.
 
-- **18 resources and 4 data sources** for the
+- **26 resources and 4 data sources** for the
   [Clerk Backend API](https://clerk.com/docs/reference/backend-api). Each one
   has an acceptance test that runs against a real Clerk development instance
   on every pull request and every night.
+- **3 resources and 1 data source** for the
+  [Clerk Platform API](https://clerk.com/docs/reference/platform-api), which
+  creates and configures applications. That API is a private beta, so the
+  tests run against a mock server.
 - **Explicit defaults.** When you remove an optional attribute, it reverts
   to the Clerk default. An acceptance step reads the record from the API to
   prove each revert.
-- **Secrets stay out of the state.** The JWT template signing key has a
-  write-only form (`signing_key_wo`) for Terraform 1.11 or later.
+- **Write-only secrets.** The JWT template signing key (`signing_key_wo`) and
+  the user password (`password_wo`) stay out of the state with Terraform 1.11
+  or later.
 - **Dev and prod in one plan.** One provider block targets one instance, and
   an alias targets the next.
 - **Adoption.** Every resource except `clerk_webhook` imports, so you can
@@ -55,7 +60,7 @@ dashboard.
      required_providers {
        clerk = {
          source  = "vanillauys/clerk"
-         version = "~> 0.7"
+         version = "~> 0.8"
        }
      }
    }
@@ -91,20 +96,21 @@ guide continues with sign-up restrictions and a second instance.
 
 | Argument | Environment variable | Required | Description |
 |----------|----------------------|----------|-------------|
-| `secret_key` | `CLERK_SECRET_KEY` | yes | The secret key of the instance: `sk_test_...` for development, `sk_live_...` for production. Sensitive. |
-| `api_url` | `CLERK_API_URL` | no | The Backend API URL. Defaults to `https://api.clerk.com/v1`. |
+| `secret_key` | `CLERK_SECRET_KEY` | for the Backend API | The secret key of the instance: `sk_test_...` for development, `sk_live_...` for production. Sensitive. |
+| `platform_api_key` | `CLERK_PLATFORM_API_KEY` | for the Platform API | The Platform API key of the workspace: `ak_...`. Clerk gives access on request. Sensitive. |
+| `api_url` | `CLERK_API_URL` | no | The API URL. Defaults to `https://api.clerk.com/v1`. |
 
-Set the key through the environment variable, not in the configuration, so
-that it stays out of your repository.
+Set at least one of the two keys. Set it through the environment variable,
+not in the configuration, so that it stays out of your repository.
 
 ## Compatibility
 
 - **Clerk Backend API:** the provider sends the API version that
-  clerk-sdk-go pins, in the `Clerk-API-Version` header. clerk-sdk-go v2.8.0
+  clerk-sdk-go pins, in the `Clerk-API-Version` header. clerk-sdk-go v2.12.0
   pins `2026-05-12`. An SDK upgrade that moves the API version gets its own
   minor release and a CHANGELOG note.
-- **Terraform:** 1.5 or later. The write-only attribute `signing_key_wo`
-  needs 1.11 or later. The nightly run tests Terraform 1.5.7 and the latest
+- **Terraform:** 1.5 or later. The write-only attributes
+  (`signing_key_wo`, `password_wo`, `password_digest_wo`) need 1.11 or later. The nightly run tests Terraform 1.5.7 and the latest
   release.
 - **OpenTofu:** the nightly run tests OpenTofu 1.12.9 with the Terraform
   Registry address `vanillauys/clerk`. The provider is not on the OpenTofu
@@ -115,27 +121,31 @@ that it stays out of your repository.
 | Area | Resources |
 |------|-----------|
 | Authentication | [`clerk_jwt_template`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/jwt_template), [`clerk_redirect_url`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/redirect_url), [`clerk_allowlist_identifier`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/allowlist_identifier), [`clerk_blocklist_identifier`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/blocklist_identifier) |
-| Instance | [`clerk_instance_settings`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/instance_settings), [`clerk_instance_restrictions`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/instance_restrictions), [`clerk_instance_organization_settings`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/instance_organization_settings) |
+| Instance | [`clerk_instance_settings`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/instance_settings), [`clerk_instance_restrictions`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/instance_restrictions), [`clerk_instance_organization_settings`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/instance_organization_settings), [`clerk_instance_oauth_application_settings`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/instance_oauth_application_settings), [`clerk_instance_communication`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/instance_communication), [`clerk_instance_protect`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/instance_protect) |
 | Machine-to-machine | [`clerk_api_key`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/api_key), [`clerk_machine`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/machine) |
 | Domains and webhooks | [`clerk_domain`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/domain), [`clerk_webhook`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/webhook) |
-| Organizations | [`clerk_organization`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/organization), [`clerk_organization_permission`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/organization_permission), [`clerk_organization_role`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/organization_role), [`clerk_organization_domain`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/organization_domain), [`clerk_organization_membership`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/organization_membership) |
-| SSO | [`clerk_oauth_application`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/oauth_application), [`clerk_saml_connection`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/saml_connection) |
-| Data sources | [`clerk_domains`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/data-sources/domains), [`clerk_jwks`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/data-sources/jwks), [`clerk_organization`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/data-sources/organization), [`clerk_organizations`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/data-sources/organizations) |
+| Organizations | [`clerk_organization`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/organization), [`clerk_organization_permission`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/organization_permission), [`clerk_organization_role`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/organization_role), [`clerk_organization_domain`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/organization_domain), [`clerk_organization_membership`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/organization_membership), [`clerk_role_set`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/role_set) |
+| SSO | [`clerk_oauth_application`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/oauth_application), [`clerk_enterprise_connection`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/enterprise_connection), [`clerk_directory`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/directory), [`clerk_sso_bypass_allowlist_user`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/sso_bypass_allowlist_user), [`clerk_saml_connection`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/saml_connection) (deprecated) |
+| Users | [`clerk_user`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/user) |
+| Applications (Platform API) | [`clerk_application`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/application), [`clerk_application_domain`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/application_domain), [`clerk_instance_config`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/resources/instance_config) |
+| Data sources | [`clerk_domains`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/data-sources/domains), [`clerk_jwks`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/data-sources/jwks), [`clerk_organization`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/data-sources/organization), [`clerk_organizations`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/data-sources/organizations), [`clerk_application`](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/data-sources/application) |
 
-The runtime plane stays out of scope: users, sessions, tokens, invitations,
-and the deprecated email and SMS template API. Clerk manages the user
-lifecycle better than Terraform.
+`clerk_user` is for the users that Terraform owns, for example a first admin.
+Do not use it for the users who sign up. The runtime plane stays out of
+scope: sessions, tokens, invitations, and the deprecated email and SMS
+template API.
 
 ## Before you start
 
 1. **The singletons adopt, they never delete.** The instance resources
-   (settings, restrictions, organization settings, webhook) take over the
+   (the `clerk_instance_` resources and the webhook) take over the
    instance on create. A destroy removes them from the state only.
 2. **Some fields are write-only.** Clerk does not return them, so the
    provider cannot see a dashboard change on them. Each resource page names
    its write-only fields.
-3. **The state holds secrets:** API key secrets, machine secret keys, and
-   OAuth client secrets. Protect the state like a secret. See the
+3. **The state holds secrets:** API key secrets, machine secret keys, OAuth
+   client secrets, SCIM tokens, and the secret keys of a `clerk_application`.
+   Protect the state like a secret. See the
    [Secrets guide](https://registry.terraform.io/providers/vanillauys/clerk/latest/docs/guides/secrets).
 
 ## Guides
@@ -150,15 +160,22 @@ lifecycle better than Terraform.
 The provider cannot do these things. In most cases, Clerk has no API for
 them.
 
-- **A primary domain cannot change.** The Backend API creates satellite
-  domains only. Change the primary domain in the dashboard.
+- **A primary domain cannot change.** The Clerk endpoint for it ends each
+  session of the instance, so the provider does not call it. Change the
+  primary domain in the dashboard.
+- **An application cannot get a second instance later.** `clerk_application`
+  creates the instances in `environment_types` once. Add an instance in the
+  dashboard.
+- **The Platform API resources did not run against the real API yet.** The
+  tests use a mock server that follows the OpenAPI document of Clerk.
 - **`clerk_webhook` cannot detect drift or import.** Clerk has no read
   endpoint for the Svix integration.
 - **Some attributes keep their value when you remove them**, because Clerk
   derives the value and no fixed default exists: the `clerk_organization`
   `slug`, `max_allowed_memberships`, and `created_by`, the
-  `clerk_saml_connection` `idp_` fields, the `clerk_jwt_template`
-  `signing_key`, and the `clerk_api_key` `seconds_until_expiration`. Each
+  `idp_` fields of `clerk_saml_connection` and `clerk_enterprise_connection`,
+  the `clerk_jwt_template` `signing_key`, the `clerk_user` `locale` and
+  `timezone`, and the `clerk_api_key` `seconds_until_expiration`. Each
   attribute description says what occurs.
 - **An attribute that you remove from a singleton** stops under Terraform
   management, and Clerk keeps its value.

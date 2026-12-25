@@ -1,16 +1,18 @@
 // Package orgmembership provides the clerk_organization_membership
 // resource: one user's membership in one organization. The API keys the
-// membership on organization + user, so both force a replacement; only the
-// role updates in place.
+// membership on organization + user, so both force a replacement; the role
+// and the metadata update in place.
 package orgmembership
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 
 	"github.com/clerk/clerk-sdk-go/v2"
 	sdkorgmembership "github.com/clerk/clerk-sdk-go/v2/organizationmembership"
+	"github.com/hashicorp/terraform-plugin-framework-jsontypes/jsontypes"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -33,11 +35,13 @@ type membershipResource struct {
 }
 
 type resourceModel struct {
-	ID             types.String `tfsdk:"id"`
-	OrganizationID types.String `tfsdk:"organization_id"`
-	UserID         types.String `tfsdk:"user_id"`
-	Role           types.String `tfsdk:"role"`
-	RoleName       types.String `tfsdk:"role_name"`
+	ID              types.String         `tfsdk:"id"`
+	OrganizationID  types.String         `tfsdk:"organization_id"`
+	UserID          types.String         `tfsdk:"user_id"`
+	Role            types.String         `tfsdk:"role"`
+	RoleName        types.String         `tfsdk:"role_name"`
+	PublicMetadata  jsontypes.Normalized `tfsdk:"public_metadata"`
+	PrivateMetadata jsontypes.Normalized `tfsdk:"private_metadata"`
 }
 
 func NewResource() resource.Resource { return &membershipResource{} }
@@ -79,6 +83,18 @@ func (r *membershipResource) Schema(_ context.Context, _ resource.SchemaRequest,
 				Computed:    true,
 				Description: "Display name of the role.",
 			},
+			"public_metadata": schema.StringAttribute{
+				Optional:   true,
+				CustomType: jsontypes.NormalizedType{},
+				Description: "JSON object on the membership, visible to the frontend. If you do not set it, the " +
+					"provider does not manage it. If you remove it, it becomes `{}`.",
+			},
+			"private_metadata": schema.StringAttribute{
+				Optional:   true,
+				CustomType: jsontypes.NormalizedType{},
+				Description: "JSON object on the membership, visible to the backend only. If you do not set it, the " +
+					"provider does not manage it. If you remove it, it becomes `{}`.",
+			},
 		},
 	}
 }
@@ -92,6 +108,10 @@ func (r *membershipResource) Configure(_ context.Context, req resource.Configure
 }
 
 func flatten(m *clerk.OrganizationMembership, model *resourceModel) {
+	// An import has no config yet: it takes the metadata that is not empty.
+	imported := model.Role.IsNull()
+	model.PublicMetadata = managedMetadata(model.PublicMetadata, m.PublicMetadata, imported)
+	model.PrivateMetadata = managedMetadata(model.PrivateMetadata, m.PrivateMetadata, imported)
 	model.ID = types.StringValue(m.ID)
 	if m.Organization != nil {
 		model.OrganizationID = types.StringValue(m.Organization.ID)
@@ -103,17 +123,28 @@ func flatten(m *clerk.OrganizationMembership, model *resourceModel) {
 	model.RoleName = types.StringValue(m.RoleName)
 }
 
+// managedMetadata returns the metadata of Clerk, or null when the config does
+// not manage it.
+func managedMetadata(current jsontypes.Normalized, raw json.RawMessage, imported bool) jsontypes.Normalized {
+	live := tfutil.MetadataValue(raw)
+	if current.IsNull() && (!imported || live.ValueString() == "{}") {
+		return jsontypes.NewNormalizedNull()
+	}
+	return live
+}
+
 func (r *membershipResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan resourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	created, err := r.client.OrgMemberships.Create(ctx, &sdkorgmembership.CreateParams{
-		OrganizationID: plan.OrganizationID.ValueString(),
-		UserID:         clerk.String(plan.UserID.ValueString()),
-		Role:           clerk.String(plan.Role.ValueString()),
-	})
+	body := clerkapi.Body{}
+	tfutil.SetKnown(body, "user_id", plan.UserID)
+	tfutil.SetKnown(body, "role", plan.Role)
+	tfutil.SetKnown(body, "public_metadata", plan.PublicMetadata)
+	tfutil.SetKnown(body, "private_metadata", plan.PrivateMetadata)
+	created, err := r.client.CreateMembership(ctx, plan.OrganizationID.ValueString(), body)
 	if err != nil {
 		resp.Diagnostics.AddError("Creating organization membership", err.Error())
 		return
@@ -157,8 +188,9 @@ func (r *membershipResource) Read(ctx context.Context, req resource.ReadRequest,
 }
 
 func (r *membershipResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan resourceModel
+	var plan, state resourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -170,6 +202,38 @@ func (r *membershipResource) Update(ctx context.Context, req resource.UpdateRequ
 	if err != nil {
 		resp.Diagnostics.AddError("Updating organization membership", err.Error())
 		return
+	}
+	// The update endpoint ignores the metadata, and the metadata endpoint
+	// merges, so a removed key must be null.
+	metadata := clerkapi.Body{}
+	for key, v := range map[string]struct {
+		plan, state jsontypes.Normalized
+		live        json.RawMessage
+	}{
+		"public_metadata":  {plan.PublicMetadata, state.PublicMetadata, updated.PublicMetadata},
+		"private_metadata": {plan.PrivateMetadata, state.PrivateMetadata, updated.PrivateMetadata},
+	} {
+		if v.plan.IsNull() && v.state.IsNull() {
+			continue
+		}
+		want, err := tfutil.JSONObject(v.plan.ValueString())
+		if err != nil {
+			resp.Diagnostics.AddAttributeError(path.Root(key), "Invalid metadata", err.Error())
+			return
+		}
+		live, err := tfutil.JSONObject(string(v.live))
+		if err != nil {
+			resp.Diagnostics.AddError("Reading organization membership metadata", err.Error())
+			return
+		}
+		metadata[key] = tfutil.MergePatch(want, live)
+	}
+	if len(metadata) > 0 {
+		updated, err = r.client.MergeMembershipMetadata(ctx, plan.OrganizationID.ValueString(), plan.UserID.ValueString(), metadata)
+		if err != nil {
+			resp.Diagnostics.AddError("Updating organization membership metadata", err.Error())
+			return
+		}
 	}
 	flatten(updated, &plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)

@@ -12,14 +12,23 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/vanillauys/terraform-provider-clerk/internal/clerkapi"
+	dsapplication "github.com/vanillauys/terraform-provider-clerk/internal/datasources/applicationds"
 	dsdomains "github.com/vanillauys/terraform-provider-clerk/internal/datasources/domains"
 	dsjwks "github.com/vanillauys/terraform-provider-clerk/internal/datasources/jwksds"
 	dsorganization "github.com/vanillauys/terraform-provider-clerk/internal/datasources/organizationds"
 	dsorganizations "github.com/vanillauys/terraform-provider-clerk/internal/datasources/organizationsds"
 	"github.com/vanillauys/terraform-provider-clerk/internal/resources/apikey"
+	"github.com/vanillauys/terraform-provider-clerk/internal/resources/appdomain"
+	"github.com/vanillauys/terraform-provider-clerk/internal/resources/application"
+	"github.com/vanillauys/terraform-provider-clerk/internal/resources/directory"
 	"github.com/vanillauys/terraform-provider-clerk/internal/resources/domainres"
+	"github.com/vanillauys/terraform-provider-clerk/internal/resources/enterpriseconn"
 	"github.com/vanillauys/terraform-provider-clerk/internal/resources/identifier"
+	"github.com/vanillauys/terraform-provider-clerk/internal/resources/instancecomms"
+	"github.com/vanillauys/terraform-provider-clerk/internal/resources/instanceconfig"
+	"github.com/vanillauys/terraform-provider-clerk/internal/resources/instanceoauth"
 	"github.com/vanillauys/terraform-provider-clerk/internal/resources/instanceorgsettings"
+	"github.com/vanillauys/terraform-provider-clerk/internal/resources/instanceprotect"
 	"github.com/vanillauys/terraform-provider-clerk/internal/resources/instancerestrictions"
 	"github.com/vanillauys/terraform-provider-clerk/internal/resources/instancesettings"
 	"github.com/vanillauys/terraform-provider-clerk/internal/resources/jwttemplate"
@@ -31,32 +40,48 @@ import (
 	"github.com/vanillauys/terraform-provider-clerk/internal/resources/orgpermission"
 	"github.com/vanillauys/terraform-provider-clerk/internal/resources/orgrole"
 	"github.com/vanillauys/terraform-provider-clerk/internal/resources/redirecturl"
+	"github.com/vanillauys/terraform-provider-clerk/internal/resources/roleset"
 	"github.com/vanillauys/terraform-provider-clerk/internal/resources/samlconn"
+	"github.com/vanillauys/terraform-provider-clerk/internal/resources/ssobypass"
+	"github.com/vanillauys/terraform-provider-clerk/internal/resources/user"
 	"github.com/vanillauys/terraform-provider-clerk/internal/resources/webhook"
 )
 
 var _ provider.Provider = (*ClerkProvider)(nil)
 
 type resolvedConfig struct {
-	secretKey string
-	apiURL    string
+	secretKey      string
+	hasSecretKey   bool
+	platformKey    string
+	hasPlatformKey bool
+	apiURL         string
 }
 
-// resolveConfig applies the CLERK_SECRET_KEY / CLERK_API_URL fallbacks and
-// reports which required settings are still missing.
+// resolveConfig applies the environment variable fallbacks and reports which
+// required settings are still missing. One of the two keys is enough: each
+// resource checks for the key that it needs.
 func resolveConfig(m ClerkProviderModel, getenv func(string) string) (resolvedConfig, []string) {
 	rc := resolvedConfig{
-		secretKey: m.SecretKey.ValueString(),
-		apiURL:    m.APIURL.ValueString(),
+		secretKey:   m.SecretKey.ValueString(),
+		platformKey: m.PlatformAPIKey.ValueString(),
+		apiURL:      m.APIURL.ValueString(),
 	}
-	if rc.secretKey == "" {
+	// An unknown key comes from a resource that does not exist yet, for
+	// example clerk_application. Do not replace it with the environment
+	// variable: that key can belong to another instance.
+	if rc.secretKey == "" && !m.SecretKey.IsUnknown() {
 		rc.secretKey = getenv("CLERK_SECRET_KEY")
+	}
+	if rc.platformKey == "" && !m.PlatformAPIKey.IsUnknown() {
+		rc.platformKey = getenv("CLERK_PLATFORM_API_KEY")
 	}
 	if rc.apiURL == "" {
 		rc.apiURL = getenv("CLERK_API_URL")
 	}
+	rc.hasSecretKey = rc.secretKey != "" || m.SecretKey.IsUnknown()
+	rc.hasPlatformKey = rc.platformKey != "" || m.PlatformAPIKey.IsUnknown()
 	var missing []string
-	if rc.secretKey == "" {
+	if !rc.hasSecretKey && !rc.hasPlatformKey {
 		missing = append(missing, `"secret_key" (or the CLERK_SECRET_KEY environment variable)`)
 	}
 	return rc, missing
@@ -67,8 +92,9 @@ type ClerkProvider struct {
 }
 
 type ClerkProviderModel struct {
-	SecretKey types.String `tfsdk:"secret_key"`
-	APIURL    types.String `tfsdk:"api_url"`
+	SecretKey      types.String `tfsdk:"secret_key"`
+	PlatformAPIKey types.String `tfsdk:"platform_api_key"`
+	APIURL         types.String `tfsdk:"api_url"`
 }
 
 func New(version string) func() provider.Provider {
@@ -92,7 +118,16 @@ func (p *ClerkProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp
 				Optional:  true,
 				Sensitive: true,
 				Description: "Clerk secret key for the instance (`sk_test_...` or `sk_live_...`). " +
-					"Falls back to the `CLERK_SECRET_KEY` environment variable.",
+					"Falls back to the `CLERK_SECRET_KEY` environment variable. Every resource and data " +
+					"source needs it, except the ones that use the Platform API.",
+			},
+			"platform_api_key": schema.StringAttribute{
+				Optional:  true,
+				Sensitive: true,
+				Description: "Clerk Platform API key of the workspace (`ak_...`). Falls back to the " +
+					"`CLERK_PLATFORM_API_KEY` environment variable. Only `clerk_application`, " +
+					"`clerk_application_domain`, and `clerk_instance_config` need it. The Platform API is a " +
+					"private beta of Clerk: ask Clerk for access.",
 			},
 			"api_url": schema.StringAttribute{
 				Optional: true,
@@ -119,7 +154,13 @@ func (p *ClerkProvider) Configure(ctx context.Context, req provider.ConfigureReq
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	c := clerkapi.New(rc.secretKey, rc.apiURL, p.version)
+	c := &clerkapi.Client{}
+	if rc.hasSecretKey {
+		c = clerkapi.New(rc.secretKey, rc.apiURL, p.version)
+	}
+	if rc.hasPlatformKey {
+		c.Platform = clerkapi.NewPlatform(rc.platformKey, rc.apiURL, p.version)
+	}
 	resp.ResourceData = c
 	resp.DataSourceData = c
 }
@@ -144,6 +185,17 @@ func (p *ClerkProvider) Resources(_ context.Context) []func() resource.Resource 
 		orgmembership.NewResource,
 		oauthapp.NewResource,
 		samlconn.NewResource,
+		roleset.NewResource,
+		user.NewResource,
+		enterpriseconn.NewResource,
+		directory.NewResource,
+		ssobypass.NewResource,
+		instanceoauth.NewResource,
+		instancecomms.NewResource,
+		instanceprotect.NewResource,
+		application.NewResource,
+		appdomain.NewResource,
+		instanceconfig.NewResource,
 	}
 }
 
@@ -153,5 +205,6 @@ func (p *ClerkProvider) DataSources(_ context.Context) []func() datasource.DataS
 		dsjwks.NewDataSource,
 		dsorganization.NewDataSource,
 		dsorganizations.NewDataSource,
+		dsapplication.NewDataSource,
 	}
 }

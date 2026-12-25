@@ -9,6 +9,12 @@
           "optional": true
         },
         {
+          "name": "platform_api_key",
+          "type": "tftypes.String",
+          "optional": true,
+          "sensitive": true
+        },
+        {
           "name": "secret_key",
           "type": "tftypes.String",
           "optional": true,
@@ -71,6 +77,16 @@
             "default": "\"{}\""
           },
           {
+            "name": "created_by",
+            "type": "tftypes.String",
+            "optional": true,
+            "computed": true,
+            "plan_modifiers": [
+              "If the value of this attribute is configured and changes, Terraform will destroy and recreate the resource.",
+              "Once set, the value of this attribute in state will not change."
+            ]
+          },
+          {
             "name": "description",
             "type": "tftypes.String",
             "optional": true
@@ -130,6 +146,149 @@
         ]
       }
     },
+    "clerk_application": {
+      "version": 0,
+      "block": {
+        "attributes": [
+          {
+            "name": "domain",
+            "type": "tftypes.String",
+            "optional": true
+          },
+          {
+            "name": "environment_types",
+            "type": "tftypes.Set[tftypes.String]",
+            "optional": true
+          },
+          {
+            "name": "id",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set, the value of this attribute in state will not change."
+            ]
+          },
+          {
+            "name": "instances",
+            "nested": {
+              "nesting": "MAP",
+              "attributes": [
+                {
+                  "name": "id",
+                  "type": "tftypes.String",
+                  "computed": true
+                },
+                {
+                  "name": "publishable_key",
+                  "type": "tftypes.String",
+                  "computed": true
+                },
+                {
+                  "name": "secret_key",
+                  "type": "tftypes.String",
+                  "computed": true,
+                  "sensitive": true
+                }
+              ]
+            },
+            "computed": true,
+            "plan_modifiers": [
+              "Once set, the value of this attribute in state will not change."
+            ]
+          },
+          {
+            "name": "name",
+            "type": "tftypes.String",
+            "required": true
+          },
+          {
+            "name": "proxy_path",
+            "type": "tftypes.String",
+            "optional": true
+          },
+          {
+            "name": "template",
+            "type": "tftypes.String",
+            "optional": true
+          }
+        ]
+      }
+    },
+    "clerk_application_domain": {
+      "version": 0,
+      "block": {
+        "attributes": [
+          {
+            "name": "accounts_portal_url",
+            "type": "tftypes.String",
+            "computed": true
+          },
+          {
+            "name": "application_id",
+            "type": "tftypes.String",
+            "required": true,
+            "plan_modifiers": [
+              "If the value of this attribute changes, Terraform will destroy and recreate the resource."
+            ]
+          },
+          {
+            "name": "cname_targets",
+            "nested": {
+              "nesting": "LIST",
+              "attributes": [
+                {
+                  "name": "host",
+                  "type": "tftypes.String",
+                  "computed": true
+                },
+                {
+                  "name": "required",
+                  "type": "tftypes.Bool",
+                  "computed": true
+                },
+                {
+                  "name": "value",
+                  "type": "tftypes.String",
+                  "computed": true
+                }
+              ]
+            },
+            "computed": true
+          },
+          {
+            "name": "frontend_api_url",
+            "type": "tftypes.String",
+            "computed": true
+          },
+          {
+            "name": "id",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set, the value of this attribute in state will not change."
+            ]
+          },
+          {
+            "name": "name",
+            "type": "tftypes.String",
+            "required": true,
+            "plan_modifiers": [
+              "If the value of this attribute changes, Terraform will destroy and recreate the resource."
+            ]
+          },
+          {
+            "name": "proxy_path",
+            "type": "tftypes.String",
+            "optional": true,
+            "computed": true,
+            "plan_modifiers": [
+              "If the value of this attribute is configured and changes, Terraform will destroy and recreate the resource.",
+              "Once set, the value of this attribute in state will not change."
+            ]
+          }
+        ]
+      }
+    },
     "clerk_blocklist_identifier": {
       "version": 0,
       "block": {
@@ -157,6 +316,105 @@
             "plan_modifiers": [
               "Once set, the value of this attribute in state will not change."
             ]
+          }
+        ]
+      }
+    },
+    "clerk_directory": {
+      "version": 0,
+      "block": {
+        "attributes": [
+          {
+            "name": "api_key",
+            "type": "tftypes.String",
+            "computed": true,
+            "sensitive": true,
+            "plan_modifiers": [
+              "Once set, the value of this attribute in state will not change."
+            ]
+          },
+          {
+            "name": "attribute_mapping",
+            "type": "tftypes.Map[tftypes.String]",
+            "optional": true,
+            "computed": true,
+            "plan_modifiers": [
+              "Once set, the value of this attribute in state will not change."
+            ]
+          },
+          {
+            "name": "enabled",
+            "type": "tftypes.Bool",
+            "optional": true,
+            "computed": true,
+            "default": "true"
+          },
+          {
+            "name": "endpoint_url",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set, the value of this attribute in state will not change."
+            ]
+          },
+          {
+            "name": "enterprise_connection_id",
+            "type": "tftypes.String",
+            "required": true,
+            "plan_modifiers": [
+              "If the value of this attribute changes, Terraform will destroy and recreate the resource."
+            ]
+          },
+          {
+            "name": "group_role_mapping_enabled",
+            "type": "tftypes.Bool",
+            "optional": true,
+            "computed": true,
+            "default": "false"
+          },
+          {
+            "name": "group_role_mappings",
+            "nested": {
+              "nesting": "LIST",
+              "attributes": [
+                {
+                  "name": "directory_group_id",
+                  "type": "tftypes.String",
+                  "required": true
+                },
+                {
+                  "name": "role_id",
+                  "type": "tftypes.String",
+                  "required": true
+                }
+              ]
+            },
+            "optional": true
+          },
+          {
+            "name": "id",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set, the value of this attribute in state will not change."
+            ]
+          },
+          {
+            "name": "name",
+            "type": "tftypes.String",
+            "required": true
+          },
+          {
+            "name": "paused",
+            "type": "tftypes.Bool",
+            "optional": true,
+            "computed": true,
+            "default": "false"
+          },
+          {
+            "name": "provider_key",
+            "type": "tftypes.String",
+            "required": true
           }
         ]
       }
@@ -197,6 +455,407 @@
             "name": "proxy_url",
             "type": "tftypes.String",
             "optional": true
+          }
+        ]
+      }
+    },
+    "clerk_enterprise_connection": {
+      "version": 0,
+      "block": {
+        "attributes": [
+          {
+            "name": "active",
+            "type": "tftypes.Bool",
+            "optional": true,
+            "computed": true,
+            "default": "false"
+          },
+          {
+            "name": "allow_organization_account_linking",
+            "type": "tftypes.Bool",
+            "optional": true,
+            "computed": true,
+            "default": "false"
+          },
+          {
+            "name": "custom_attributes",
+            "nested": {
+              "nesting": "LIST",
+              "attributes": [
+                {
+                  "name": "directory_path",
+                  "type": "tftypes.String",
+                  "optional": true
+                },
+                {
+                  "name": "key",
+                  "type": "tftypes.String",
+                  "required": true
+                },
+                {
+                  "name": "multi_valued",
+                  "type": "tftypes.Bool",
+                  "optional": true,
+                  "computed": true,
+                  "default": "false"
+                },
+                {
+                  "name": "name",
+                  "type": "tftypes.String",
+                  "required": true
+                },
+                {
+                  "name": "sso_path",
+                  "type": "tftypes.String",
+                  "optional": true
+                }
+              ]
+            },
+            "optional": true
+          },
+          {
+            "name": "disable_additional_identifications",
+            "type": "tftypes.Bool",
+            "optional": true,
+            "computed": true,
+            "default": "true"
+          },
+          {
+            "name": "domains",
+            "type": "tftypes.Set[tftypes.String]",
+            "required": true
+          },
+          {
+            "name": "id",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set to a non-null value, the value of this attribute in state will not change."
+            ]
+          },
+          {
+            "name": "name",
+            "type": "tftypes.String",
+            "required": true
+          },
+          {
+            "name": "oidc",
+            "nested": {
+              "nesting": "SINGLE",
+              "attributes": [
+                {
+                  "name": "auth_url",
+                  "type": "tftypes.String",
+                  "optional": true,
+                  "computed": true
+                },
+                {
+                  "name": "client_id",
+                  "type": "tftypes.String",
+                  "required": true
+                },
+                {
+                  "name": "client_secret",
+                  "type": "tftypes.String",
+                  "optional": true,
+                  "sensitive": true
+                },
+                {
+                  "name": "discovery_url",
+                  "type": "tftypes.String",
+                  "optional": true
+                },
+                {
+                  "name": "redirect_uri",
+                  "type": "tftypes.String",
+                  "computed": true
+                },
+                {
+                  "name": "requires_pkce",
+                  "type": "tftypes.Bool",
+                  "optional": true,
+                  "computed": true
+                },
+                {
+                  "name": "token_url",
+                  "type": "tftypes.String",
+                  "optional": true,
+                  "computed": true
+                },
+                {
+                  "name": "user_info_url",
+                  "type": "tftypes.String",
+                  "optional": true,
+                  "computed": true
+                }
+              ]
+            },
+            "optional": true
+          },
+          {
+            "name": "organization_id",
+            "type": "tftypes.String",
+            "optional": true
+          },
+          {
+            "name": "provider_key",
+            "type": "tftypes.String",
+            "required": true,
+            "plan_modifiers": [
+              "If the value of this attribute changes, Terraform will destroy and recreate the resource."
+            ]
+          },
+          {
+            "name": "saml",
+            "nested": {
+              "nesting": "SINGLE",
+              "attributes": [
+                {
+                  "name": "acs_url",
+                  "type": "tftypes.String",
+                  "computed": true
+                },
+                {
+                  "name": "allow_idp_initiated",
+                  "type": "tftypes.Bool",
+                  "optional": true,
+                  "computed": true
+                },
+                {
+                  "name": "allow_subdomains",
+                  "type": "tftypes.Bool",
+                  "optional": true,
+                  "computed": true
+                },
+                {
+                  "name": "attribute_mapping",
+                  "type": "tftypes.Object[\"email_address\":tftypes.String, \"first_name\":tftypes.String, \"last_name\":tftypes.String, \"user_id\":tftypes.String]",
+                  "optional": true,
+                  "computed": true
+                },
+                {
+                  "name": "force_authn",
+                  "type": "tftypes.Bool",
+                  "optional": true,
+                  "computed": true
+                },
+                {
+                  "name": "idp_certificates",
+                  "type": "tftypes.List[tftypes.String]",
+                  "optional": true,
+                  "computed": true
+                },
+                {
+                  "name": "idp_entity_id",
+                  "type": "tftypes.String",
+                  "optional": true,
+                  "computed": true
+                },
+                {
+                  "name": "idp_metadata",
+                  "type": "tftypes.String",
+                  "optional": true
+                },
+                {
+                  "name": "idp_metadata_url",
+                  "type": "tftypes.String",
+                  "optional": true,
+                  "computed": true
+                },
+                {
+                  "name": "idp_sso_url",
+                  "type": "tftypes.String",
+                  "optional": true,
+                  "computed": true
+                },
+                {
+                  "name": "login_hint",
+                  "nested": {
+                    "nesting": "SINGLE",
+                    "attributes": [
+                      {
+                        "name": "mode",
+                        "type": "tftypes.String",
+                        "required": true
+                      },
+                      {
+                        "name": "source",
+                        "type": "tftypes.String",
+                        "optional": true
+                      }
+                    ]
+                  },
+                  "optional": true
+                },
+                {
+                  "name": "sp_entity_id",
+                  "type": "tftypes.String",
+                  "computed": true
+                },
+                {
+                  "name": "sp_metadata_url",
+                  "type": "tftypes.String",
+                  "computed": true
+                }
+              ]
+            },
+            "optional": true
+          },
+          {
+            "name": "sync_user_attributes",
+            "type": "tftypes.Bool",
+            "optional": true,
+            "computed": true,
+            "default": "true"
+          }
+        ]
+      }
+    },
+    "clerk_instance_communication": {
+      "version": 0,
+      "block": {
+        "attributes": [
+          {
+            "name": "blocked_country_codes",
+            "type": "tftypes.Set[tftypes.String]",
+            "required": true
+          },
+          {
+            "name": "id",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set, the value of this attribute in state will not change."
+            ]
+          }
+        ]
+      }
+    },
+    "clerk_instance_config": {
+      "version": 0,
+      "block": {
+        "attributes": [
+          {
+            "name": "application_id",
+            "type": "tftypes.String",
+            "required": true,
+            "plan_modifiers": [
+              "If the value of this attribute changes, Terraform will destroy and recreate the resource."
+            ]
+          },
+          {
+            "name": "config",
+            "type": "tftypes.String",
+            "required": true
+          },
+          {
+            "name": "id",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set, the value of this attribute in state will not change."
+            ]
+          },
+          {
+            "name": "instance",
+            "type": "tftypes.String",
+            "required": true,
+            "plan_modifiers": [
+              "If the value of this attribute changes, Terraform will destroy and recreate the resource."
+            ]
+          }
+        ]
+      }
+    },
+    "clerk_instance_oauth_application_settings": {
+      "version": 0,
+      "block": {
+        "attributes": [
+          {
+            "name": "aud_claim_enabled",
+            "type": "tftypes.Bool",
+            "optional": true,
+            "computed": true
+          },
+          {
+            "name": "aud_claim_refresh_backfill_enabled",
+            "type": "tftypes.Bool",
+            "optional": true,
+            "computed": true
+          },
+          {
+            "name": "client_id_metadata_documents_advertised",
+            "type": "tftypes.Bool",
+            "optional": true,
+            "computed": true
+          },
+          {
+            "name": "client_id_metadata_documents_block_implicitly_allowed_clients",
+            "type": "tftypes.Bool",
+            "optional": true,
+            "computed": true
+          },
+          {
+            "name": "client_id_metadata_documents_only_allow_pre_registered_clients",
+            "type": "tftypes.Bool",
+            "optional": true,
+            "computed": true
+          },
+          {
+            "name": "default_scopes",
+            "type": "tftypes.Set[tftypes.String]",
+            "optional": true,
+            "computed": true
+          },
+          {
+            "name": "dynamic_client_allowed_scopes",
+            "type": "tftypes.Set[tftypes.String]",
+            "optional": true,
+            "computed": true
+          },
+          {
+            "name": "dynamic_oauth_client_registration",
+            "type": "tftypes.Bool",
+            "optional": true,
+            "computed": true
+          },
+          {
+            "name": "id",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set, the value of this attribute in state will not change."
+            ]
+          },
+          {
+            "name": "oauth_jwt_access_tokens",
+            "type": "tftypes.Bool",
+            "optional": true,
+            "computed": true
+          },
+          {
+            "name": "pkce_required",
+            "type": "tftypes.Bool",
+            "optional": true,
+            "computed": true
+          },
+          {
+            "name": "refresh_token_rotation_grace_period",
+            "type": "tftypes.Number",
+            "optional": true,
+            "computed": true
+          },
+          {
+            "name": "revoke_oauth_grants_on_password_change",
+            "type": "tftypes.Bool",
+            "optional": true,
+            "computed": true
+          },
+          {
+            "name": "revoke_oauth_grants_on_session_end",
+            "type": "tftypes.Bool",
+            "optional": true,
+            "computed": true
           }
         ]
       }
@@ -250,6 +909,12 @@
             "computed": true
           },
           {
+            "name": "force_organization_selection",
+            "type": "tftypes.Bool",
+            "optional": true,
+            "computed": true
+          },
+          {
             "name": "id",
             "type": "tftypes.String",
             "computed": true,
@@ -272,6 +937,32 @@
             "name": "max_allowed_roles",
             "type": "tftypes.Number",
             "computed": true
+          },
+          {
+            "name": "slug_disabled",
+            "type": "tftypes.Bool",
+            "optional": true,
+            "computed": true
+          }
+        ]
+      }
+    },
+    "clerk_instance_protect": {
+      "version": 0,
+      "block": {
+        "attributes": [
+          {
+            "name": "id",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set, the value of this attribute in state will not change."
+            ]
+          },
+          {
+            "name": "rules_enabled",
+            "type": "tftypes.Bool",
+            "required": true
           }
         ]
       }
@@ -282,6 +973,12 @@
         "attributes": [
           {
             "name": "allowlist",
+            "type": "tftypes.Bool",
+            "optional": true,
+            "computed": true
+          },
+          {
+            "name": "allowlist_blocklist_disabled_on_sign_in",
             "type": "tftypes.Bool",
             "optional": true,
             "computed": true
@@ -311,12 +1008,6 @@
             "plan_modifiers": [
               "Once set, the value of this attribute in state will not change."
             ]
-          },
-          {
-            "name": "ignore_dots_for_gmail_addresses",
-            "type": "tftypes.Bool",
-            "optional": true,
-            "computed": true
           }
         ]
       }
@@ -327,6 +1018,11 @@
         "attributes": [
           {
             "name": "allowed_origins",
+            "type": "tftypes.Set[tftypes.String]",
+            "optional": true
+          },
+          {
+            "name": "allowed_subdomains",
             "type": "tftypes.Set[tftypes.String]",
             "optional": true
           },
@@ -365,6 +1061,16 @@
             "plan_modifiers": [
               "Once set, the value of this attribute in state will not change."
             ]
+          },
+          {
+            "name": "preferred_sign_in_strategy_when_password_required",
+            "type": "tftypes.String",
+            "optional": true
+          },
+          {
+            "name": "subdomain_allowlist_enabled",
+            "type": "tftypes.Bool",
+            "optional": true
           },
           {
             "name": "support_email",
@@ -512,7 +1218,9 @@
           {
             "name": "callback_url",
             "type": "tftypes.String",
-            "required": true
+            "optional": true,
+            "computed": true,
+            "deprecated": true
           },
           {
             "name": "client_id",
@@ -539,6 +1247,11 @@
             "default": "true"
           },
           {
+            "name": "device_authorization_grant_enabled",
+            "type": "tftypes.Bool",
+            "optional": true
+          },
+          {
             "name": "discovery_url",
             "type": "tftypes.String",
             "computed": true
@@ -557,6 +1270,11 @@
             "required": true
           },
           {
+            "name": "pkce_required",
+            "type": "tftypes.Bool",
+            "optional": true
+          },
+          {
             "name": "public",
             "type": "tftypes.Bool",
             "optional": true,
@@ -566,6 +1284,12 @@
               "If the value of this attribute changes, Terraform will destroy and recreate the resource.",
               "Once set, the value of this attribute in state will not change."
             ]
+          },
+          {
+            "name": "redirect_uris",
+            "type": "tftypes.Set[tftypes.String]",
+            "optional": true,
+            "computed": true
           },
           {
             "name": "scopes",
@@ -643,6 +1367,21 @@
             "optional": true,
             "computed": true,
             "default": "\"{}\""
+          },
+          {
+            "name": "role_set_key",
+            "type": "tftypes.String",
+            "optional": true
+          },
+          {
+            "name": "self_serve_directory_sync_enabled",
+            "type": "tftypes.Bool",
+            "optional": true
+          },
+          {
+            "name": "self_serve_sso_enabled",
+            "type": "tftypes.Bool",
+            "optional": true
           },
           {
             "name": "slug",
@@ -725,6 +1464,16 @@
             ]
           },
           {
+            "name": "private_metadata",
+            "type": "tftypes.String",
+            "optional": true
+          },
+          {
+            "name": "public_metadata",
+            "type": "tftypes.String",
+            "optional": true
+          },
+          {
             "name": "role",
             "type": "tftypes.String",
             "required": true
@@ -798,6 +1547,11 @@
             ]
           },
           {
+            "name": "include_in_initial_role_set",
+            "type": "tftypes.Bool",
+            "optional": true
+          },
+          {
             "name": "is_creator_eligible",
             "type": "tftypes.Bool",
             "computed": true
@@ -841,6 +1595,57 @@
             "plan_modifiers": [
               "If the value of this attribute changes, Terraform will destroy and recreate the resource."
             ]
+          }
+        ]
+      }
+    },
+    "clerk_role_set": {
+      "version": 0,
+      "block": {
+        "attributes": [
+          {
+            "name": "creator_role_key",
+            "type": "tftypes.String",
+            "required": true
+          },
+          {
+            "name": "default_role_key",
+            "type": "tftypes.String",
+            "required": true
+          },
+          {
+            "name": "description",
+            "type": "tftypes.String",
+            "optional": true
+          },
+          {
+            "name": "id",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set, the value of this attribute in state will not change."
+            ]
+          },
+          {
+            "name": "key",
+            "type": "tftypes.String",
+            "required": true
+          },
+          {
+            "name": "name",
+            "type": "tftypes.String",
+            "required": true
+          },
+          {
+            "name": "roles",
+            "type": "tftypes.Set[tftypes.String]",
+            "required": true
+          },
+          {
+            "name": "type",
+            "type": "tftypes.String",
+            "optional": true,
+            "computed": true
           }
         ]
       }
@@ -954,6 +1759,192 @@
             "computed": true,
             "default": "true"
           }
+        ],
+        "deprecated": true
+      }
+    },
+    "clerk_sso_bypass_allowlist_user": {
+      "version": 0,
+      "block": {
+        "attributes": [
+          {
+            "name": "id",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set, the value of this attribute in state will not change."
+            ]
+          },
+          {
+            "name": "user_id",
+            "type": "tftypes.String",
+            "required": true,
+            "plan_modifiers": [
+              "If the value of this attribute changes, Terraform will destroy and recreate the resource."
+            ]
+          }
+        ]
+      }
+    },
+    "clerk_user": {
+      "version": 0,
+      "block": {
+        "attributes": [
+          {
+            "name": "app_review_account",
+            "type": "tftypes.Bool",
+            "optional": true,
+            "computed": true,
+            "default": "false"
+          },
+          {
+            "name": "bypass_client_trust",
+            "type": "tftypes.Bool",
+            "optional": true,
+            "computed": true,
+            "default": "false"
+          },
+          {
+            "name": "create_organization_enabled",
+            "type": "tftypes.Bool",
+            "optional": true,
+            "computed": true,
+            "default": "true"
+          },
+          {
+            "name": "create_organizations_limit",
+            "type": "tftypes.Number",
+            "optional": true
+          },
+          {
+            "name": "delete_self_enabled",
+            "type": "tftypes.Bool",
+            "optional": true,
+            "computed": true,
+            "default": "true"
+          },
+          {
+            "name": "email_addresses",
+            "type": "tftypes.List[tftypes.String]",
+            "optional": true,
+            "computed": true,
+            "plan_modifiers": [
+              "Once set, the value of this attribute in state will not change."
+            ]
+          },
+          {
+            "name": "external_id",
+            "type": "tftypes.String",
+            "optional": true
+          },
+          {
+            "name": "first_name",
+            "type": "tftypes.String",
+            "optional": true
+          },
+          {
+            "name": "id",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set, the value of this attribute in state will not change."
+            ]
+          },
+          {
+            "name": "last_name",
+            "type": "tftypes.String",
+            "optional": true
+          },
+          {
+            "name": "locale",
+            "type": "tftypes.String",
+            "optional": true,
+            "computed": true,
+            "plan_modifiers": [
+              "Once set, the value of this attribute in state will not change."
+            ]
+          },
+          {
+            "name": "password_digest_wo",
+            "type": "tftypes.String",
+            "optional": true,
+            "sensitive": true,
+            "write_only": true
+          },
+          {
+            "name": "password_enabled",
+            "type": "tftypes.Bool",
+            "computed": true
+          },
+          {
+            "name": "password_hasher",
+            "type": "tftypes.String",
+            "optional": true
+          },
+          {
+            "name": "password_wo",
+            "type": "tftypes.String",
+            "optional": true,
+            "sensitive": true,
+            "write_only": true
+          },
+          {
+            "name": "password_wo_version",
+            "type": "tftypes.Number",
+            "optional": true
+          },
+          {
+            "name": "phone_numbers",
+            "type": "tftypes.List[tftypes.String]",
+            "optional": true,
+            "computed": true,
+            "plan_modifiers": [
+              "Once set, the value of this attribute in state will not change."
+            ]
+          },
+          {
+            "name": "private_metadata",
+            "type": "tftypes.String",
+            "optional": true,
+            "computed": true,
+            "default": "\"{}\""
+          },
+          {
+            "name": "public_metadata",
+            "type": "tftypes.String",
+            "optional": true,
+            "computed": true,
+            "default": "\"{}\""
+          },
+          {
+            "name": "skip_legal_checks",
+            "type": "tftypes.Bool",
+            "optional": true
+          },
+          {
+            "name": "skip_restriction_checks",
+            "type": "tftypes.Bool",
+            "optional": true
+          },
+          {
+            "name": "timezone",
+            "type": "tftypes.String",
+            "optional": true,
+            "computed": true,
+            "plan_modifiers": [
+              "Once set, the value of this attribute in state will not change."
+            ]
+          },
+          {
+            "name": "unsafe_metadata",
+            "type": "tftypes.String",
+            "optional": true
+          },
+          {
+            "name": "username",
+            "type": "tftypes.String",
+            "optional": true
+          }
         ]
       }
     },
@@ -983,6 +1974,48 @@
     }
   },
   "data_sources": {
+    "clerk_application": {
+      "version": 0,
+      "block": {
+        "attributes": [
+          {
+            "name": "id",
+            "type": "tftypes.String",
+            "required": true
+          },
+          {
+            "name": "instances",
+            "nested": {
+              "nesting": "MAP",
+              "attributes": [
+                {
+                  "name": "id",
+                  "type": "tftypes.String",
+                  "computed": true
+                },
+                {
+                  "name": "publishable_key",
+                  "type": "tftypes.String",
+                  "computed": true
+                },
+                {
+                  "name": "secret_key",
+                  "type": "tftypes.String",
+                  "computed": true,
+                  "sensitive": true
+                }
+              ]
+            },
+            "computed": true
+          },
+          {
+            "name": "name",
+            "type": "tftypes.String",
+            "computed": true
+          }
+        ]
+      }
+    },
     "clerk_domains": {
       "version": 0,
       "block": {

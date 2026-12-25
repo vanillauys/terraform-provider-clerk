@@ -53,23 +53,35 @@ type Client struct {
 	OAuthApps        *oauthapplication.Client
 	SAMLConnections  *samlconnection.Client
 
+	// Platform is nil when the provider has no platform_api_key.
+	Platform *Platform
+
 	// backend serves the raw calls below for the endpoints that the SDK
-	// does not wrap yet.
+	// does not wrap yet. It is nil when the provider has no secret_key.
 	backend clerk.Backend
+}
+
+// HasSecretKey reports whether the client can call the Backend API.
+func (c *Client) HasSecretKey() bool { return c.backend != nil }
+
+func backendConfig(key, apiURL, version string) *clerk.BackendConfig {
+	cfg := &clerk.BackendConfig{
+		Key:        clerk.String(key),
+		HTTPClient: HTTPClient(),
+		CustomRequestHeaders: &clerk.CustomRequestHeaders{
+			Application: "terraform-provider-clerk/" + version,
+		},
+	}
+	if apiURL != "" {
+		cfg.URL = clerk.String(apiURL)
+	}
+	return cfg
 }
 
 // New builds a Client for one Clerk instance. An empty apiURL keeps the
 // default https://api.clerk.com/v1.
 func New(secretKey, apiURL, version string) *Client {
-	cfg := &clerk.ClientConfig{}
-	cfg.Key = clerk.String(secretKey)
-	cfg.HTTPClient = HTTPClient()
-	if apiURL != "" {
-		cfg.URL = clerk.String(apiURL)
-	}
-	cfg.CustomRequestHeaders = &clerk.CustomRequestHeaders{
-		Application: "terraform-provider-clerk/" + version,
-	}
+	cfg := &clerk.ClientConfig{BackendConfig: *backendConfig(secretKey, apiURL, version)}
 	return &Client{
 		JWTTemplates:     jwttemplate.NewClient(cfg),
 		RedirectURLs:     redirecturl.NewClient(cfg),
@@ -93,13 +105,15 @@ func New(secretKey, apiURL, version string) *Client {
 	}
 }
 
-// Instance is the response of GET /instance. The SDK (v2.8.0) does not
+// Instance is the response of GET /instance. The SDK (v2.12.0) does not
 // wrap this endpoint; remove this raw call when it does.
 type Instance struct {
 	clerk.APIResource
-	ID              string   `json:"id"`
-	EnvironmentType string   `json:"environment_type"`
-	AllowedOrigins  []string `json:"allowed_origins"`
+	ID                        string   `json:"id"`
+	EnvironmentType           string   `json:"environment_type"`
+	AllowedOrigins            []string `json:"allowed_origins"`
+	AllowedSubdomains         []string `json:"allowed_subdomains"`
+	SubdomainAllowlistEnabled bool     `json:"subdomain_allowlist_enabled"`
 }
 
 // GetInstance calls GET /instance.

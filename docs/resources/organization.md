@@ -38,6 +38,9 @@ resource "clerk_organization" "acme" {
 - `max_allowed_memberships` (Number) Maximum members. `0` means unlimited. If you do not set it, Clerk copies the instance default from `clerk_instance_organization_settings`. If you remove it later, the organization keeps its current value.
 - `private_metadata` (String) JSON object, visible to the backend only. Defaults to `{}`.
 - `public_metadata` (String) JSON object, visible to the frontend. Defaults to `{}`.
+- `role_set_key` (String) Key of the role set of the organization (see `clerk_role_set`). If you do not set it, the provider does not manage it. If you remove it, the organization goes back to the initial role set of the instance.
+- `self_serve_directory_sync_enabled` (Boolean) Let the admins of the organization set up directory sync (SCIM). If you do not set it, the provider does not manage it. If you remove it, it becomes `false`.
+- `self_serve_sso_enabled` (Boolean) Let the admins of the organization set up enterprise SSO. If you do not set it, the provider does not manage it. If you remove it, it becomes `false`.
 - `slug` (String) URL-safe slug. If you do not set it, Clerk makes one from the name. If you remove it later, the organization keeps its current slug.
 
 ### Read-Only

@@ -54,10 +54,12 @@ resource "clerk_api_key" "test" {
 				Config: config(`  scopes      = ["read"]
   description = "acceptance test key"
   claims      = jsonencode({ env = "acc" })
-  seconds_until_expiration = 86400`),
+  seconds_until_expiration = 86400
+  created_by  = "` + subject + `"`),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("clerk_api_key.test", "description", "acceptance test key"),
 					resource.TestCheckResourceAttr("clerk_api_key.test", "claims", `{"env":"acc"}`),
+					resource.TestCheckResourceAttr("clerk_api_key.test", "created_by", subject),
 					resource.TestCheckResourceAttrWith("clerk_api_key.test", "expiration", func(v string) error {
 						expiration = v
 						return nil
@@ -76,7 +78,8 @@ resource "clerk_api_key" "test" {
 				Config: config(`  scopes      = ["read"]
   description = "acceptance test key, renamed"
   claims      = jsonencode({ env = "acc" })
-  seconds_until_expiration = 86400`),
+  seconds_until_expiration = 86400
+  created_by  = "` + subject + `"`),
 				Check: resource.TestCheckResourceAttrWith("clerk_api_key.test", "expiration", func(v string) error {
 					if v != expiration {
 						return fmt.Errorf("expiration moved from %s to %s", expiration, v)

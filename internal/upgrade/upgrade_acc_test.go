@@ -16,15 +16,14 @@ import (
 
 // previousRelease is the release that writes the state. Move it to the new
 // version after each minor release.
-const previousRelease = "0.7.0"
+const previousRelease = "0.8.0"
 
 // TestAccUpgradeFromPrevious applies one config with every resource that has
 // a server-side read, with the previous release from the registry. Then it
 // plans the same config with this build and expects an empty plan. The
-// organization settings singleton is in the config because its
-// domains_enrollment_modes changed from a list to a set; acctest.
-// EnableOrganizations restores it afterwards. The instance settings, the
-// restrictions, and the webhook stay out: the test cannot restore them.
+// organization settings and the restrictions are in the config because their
+// schema changed; the acctest helpers restore them afterwards. The instance
+// settings and the webhook stay out: the test cannot restore them.
 func TestAccUpgradeFromPrevious(t *testing.T) {
 	if os.Getenv("TF_ACC") == "" {
 		t.Skip("TF_ACC not set")
@@ -36,6 +35,7 @@ func TestAccUpgradeFromPrevious(t *testing.T) {
 	}
 	acctest.PreCheck(t)
 	acctest.EnableOrganizations(t)
+	acctest.RestoreRestrictions(t)
 	user := acctest.TestUser(t)
 	name := acctest.RandomName("tf-acc-up")
 	// Keys and domain labels allow no dashes; derive a clean suffix.
@@ -120,6 +120,10 @@ resource "clerk_instance_organization_settings" "test" {
   enabled                  = true
   domains_enabled          = true
   domains_enrollment_modes = ["automatic_invitation", "automatic_suggestion", "manual_invitation"]
+}
+
+resource "clerk_instance_restrictions" "test" {
+  block_disposable_email_domains = true
 }
 
 resource "clerk_saml_connection" "test" {

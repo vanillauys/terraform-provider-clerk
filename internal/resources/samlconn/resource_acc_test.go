@@ -2,18 +2,10 @@ package samlconn_test
 
 import (
 	"context"
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
-	"crypto/x509"
-	"crypto/x509/pkix"
-	"encoding/pem"
 	"fmt"
-	"math/big"
 	"os"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
@@ -32,7 +24,7 @@ func TestAccSAMLConnection_basic(t *testing.T) {
 		t.Skip("TF_ACC not set")
 	}
 	// active = true needs an IdP certificate.
-	cert := selfSignedCert(t)
+	cert := acctest.SelfSignedCert(t)
 	acctest.PreCheck(t)
 	acctest.EnableOrganizations(t)
 	// linked sets organization_id and a non-default value for each flag.
@@ -150,24 +142,4 @@ func checkOrganizationCleared(s *terraform.State) error {
 			conn.Active, conn.SyncUserAttributes, conn.AllowSubdomains, conn.AllowIdpInitiated, conn.ForceAuthn)
 	}
 	return nil
-}
-
-// selfSignedCert returns a PEM X.509 certificate for the IdP side of the test.
-func selfSignedCert(t *testing.T) string {
-	t.Helper()
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tmpl := &x509.Certificate{
-		SerialNumber: big.NewInt(1),
-		Subject:      pkix.Name{CommonName: "tf-acc-idp"},
-		NotBefore:    time.Now().Add(-time.Hour),
-		NotAfter:     time.Now().Add(24 * time.Hour),
-	}
-	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
 }

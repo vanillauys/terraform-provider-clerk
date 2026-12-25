@@ -17,6 +17,32 @@ import (
 // before the provider itself is configured, and callers must treat that as
 // "nothing to do yet", not as an error.
 func ClientFromProviderData(providerData any) (*clerkapi.Client, diag.Diagnostics) {
+	c, diags := clientFromProviderData(providerData)
+	if c != nil && !c.HasSecretKey() {
+		diags.AddError("Missing secret_key",
+			"This resource or data source uses the Clerk Backend API. "+
+				`Set "secret_key" in the provider block, or the CLERK_SECRET_KEY environment variable.`)
+		return nil, diags
+	}
+	return c, diags
+}
+
+// PlatformFromProviderData is ClientFromProviderData for the resources and
+// data sources that use the Clerk Platform API.
+func PlatformFromProviderData(providerData any) (*clerkapi.Platform, diag.Diagnostics) {
+	c, diags := clientFromProviderData(providerData)
+	if c == nil {
+		return nil, diags
+	}
+	if c.Platform == nil {
+		diags.AddError("Missing platform_api_key",
+			"This resource or data source uses the Clerk Platform API. "+
+				`Set "platform_api_key" in the provider block, or the CLERK_PLATFORM_API_KEY environment variable.`)
+	}
+	return c.Platform, diags
+}
+
+func clientFromProviderData(providerData any) (*clerkapi.Client, diag.Diagnostics) {
 	var diags diag.Diagnostics
 	if providerData == nil {
 		return nil, diags

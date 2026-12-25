@@ -26,10 +26,10 @@ resource "clerk_instance_restrictions" "this" {
 ### Optional
 
 - `allowlist` (Boolean) Restrict sign-ups to the allowlist (see `clerk_allowlist_identifier`).
+- `allowlist_blocklist_disabled_on_sign_in` (Boolean) Apply the allowlist and the blocklist to sign-ups only, not to sign-ins. Clerk rejects a change of this value on some instances.
 - `block_disposable_email_domains` (Boolean) Block sign-ups from disposable email domains.
 - `block_email_subaddresses` (Boolean) Block email addresses with `+`, `=` or `#` subaddresses.
 - `blocklist` (Boolean) Block sign-ups from the blocklist (see `clerk_blocklist_identifier`).
-- `ignore_dots_for_gmail_addresses` (Boolean) Treat dots in Gmail addresses as insignificant.
 
 ### Read-Only
 

@@ -46,6 +46,9 @@ type resourceModel struct {
 	ClerkJSVersion              types.String `tfsdk:"clerk_js_version"`
 	DevelopmentOrigin           types.String `tfsdk:"development_origin"`
 	AllowedOrigins              types.Set    `tfsdk:"allowed_origins"`
+	AllowedSubdomains           types.Set    `tfsdk:"allowed_subdomains"`
+	SubdomainAllowlistEnabled   types.Bool   `tfsdk:"subdomain_allowlist_enabled"`
+	PreferredSignInStrategy     types.String `tfsdk:"preferred_sign_in_strategy_when_password_required"`
 }
 
 func NewResource() resource.Resource { return &settingsResource{} }
@@ -59,7 +62,7 @@ func (r *settingsResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 		Description: "General settings of the instance. This is a singleton: create adopts the " +
 			"instance, and destroy only removes the resource from state. Clerk does not return " +
 			"most of these fields, so the provider cannot detect dashboard drift on them; " +
-			"`allowed_origins` is the exception.",
+			"`allowed_origins`, `allowed_subdomains`, and `subdomain_allowlist_enabled` are the exceptions.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:    true,
@@ -108,6 +111,24 @@ func (r *settingsResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 				ElementType: types.StringType,
 				Description: "Allowed origins for cross-origin requests, for example native app schemes. " +
 					"The provider reads this list back and detects drift. Leave it unset to keep it unmanaged.",
+			},
+			"allowed_subdomains": schema.SetAttribute{
+				Optional:    true,
+				ElementType: types.StringType,
+				Description: "Subdomains that can use the instance, for example `app.example.com`. Clerk accepts it " +
+					"on a production instance only. The provider reads this list back and detects drift. " +
+					"Leave it unset to keep it unmanaged.",
+			},
+			"subdomain_allowlist_enabled": schema.BoolAttribute{
+				Optional: true,
+				Description: "Accept requests from `allowed_subdomains` only. Clerk accepts it on a production " +
+					"instance only. The provider reads this value back and detects drift. " +
+					"Leave it unset to keep it unmanaged.",
+			},
+			"preferred_sign_in_strategy_when_password_required": schema.StringAttribute{
+				Optional: true,
+				Description: "First sign-in step to show when the instance requires a password: `password` or `otp`. " +
+					"Clerk does not return it, so the provider cannot detect drift on it.",
 			},
 		},
 	}
@@ -166,14 +187,30 @@ func (r *settingsResource) apply(ctx context.Context, plan *resourceModel, diags
 			return
 		}
 	}
-	// GET /instance can serve a stale allowed_origins right after the
-	// PATCH; a refresh in that window reports phantom drift. Wait, with a
-	// bound, until the read converges on what we just wrote.
+	// The SDK params do not have these fields.
+	body := clerkapi.Body{}
+	tfutil.SetKnown(body, "allowed_subdomains", plan.AllowedSubdomains)
+	tfutil.SetKnown(body, "subdomain_allowlist_enabled", plan.SubdomainAllowlistEnabled)
+	tfutil.SetKnown(body, "preferred_sign_in_strategy_when_password_required", plan.PreferredSignInStrategy)
+	if len(body) > 0 {
+		if err := r.client.UpdateInstance(ctx, body); err != nil {
+			diags.AddError("Updating instance settings", err.Error())
+			return
+		}
+	}
+	// GET /instance can serve a stale value right after the PATCH; a refresh
+	// in that window reports phantom drift. Wait, with a bound, until the
+	// read converges on what we just wrote.
+	converged := func(i *clerkapi.Instance) bool {
+		return (!originsManaged || sameStringSet(i.AllowedOrigins, origins)) &&
+			(!tfutil.Known(plan.AllowedSubdomains) || tfutil.StringSet(i.AllowedSubdomains).Equal(plan.AllowedSubdomains)) &&
+			(!tfutil.Known(plan.SubdomainAllowlistEnabled) || i.SubdomainAllowlistEnabled == plan.SubdomainAllowlistEnabled.ValueBool())
+	}
 	var instance *clerkapi.Instance
 	var err error
 	for attempt := 0; attempt < 6; attempt++ {
 		instance, err = r.client.GetInstance(ctx)
-		if err != nil || !originsManaged || sameStringSet(instance.AllowedOrigins, origins) {
+		if err != nil || converged(instance) {
 			break
 		}
 		time.Sleep(500 * time.Millisecond)
@@ -238,6 +275,12 @@ func (r *settingsResource) Read(ctx context.Context, req resource.ReadRequest, r
 			return
 		}
 		state.AllowedOrigins = origins
+	}
+	if !state.AllowedSubdomains.IsNull() {
+		state.AllowedSubdomains = tfutil.StringSet(instance.AllowedSubdomains)
+	}
+	if !state.SubdomainAllowlistEnabled.IsNull() {
+		state.SubdomainAllowlistEnabled = types.BoolValue(instance.SubdomainAllowlistEnabled)
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }

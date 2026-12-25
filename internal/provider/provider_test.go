@@ -38,6 +38,26 @@ func TestResolveConfig(t *testing.T) {
 		}
 	})
 
+	t.Run("the platform key alone is enough", func(t *testing.T) {
+		rc, missing := resolveConfig(ClerkProviderModel{PlatformAPIKey: types.StringValue("ak_explicit")}, empty)
+		if len(missing) != 0 {
+			t.Fatalf("missing = %v, want none", missing)
+		}
+		if rc.hasSecretKey || !rc.hasPlatformKey || rc.platformKey != "ak_explicit" {
+			t.Fatalf("rc = %+v", rc)
+		}
+	})
+
+	t.Run("an unknown secret key does not become the env key", func(t *testing.T) {
+		rc, missing := resolveConfig(ClerkProviderModel{SecretKey: types.StringUnknown()}, getenv)
+		if len(missing) != 0 {
+			t.Fatalf("missing = %v, want none", missing)
+		}
+		if rc.secretKey != "" || !rc.hasSecretKey {
+			t.Fatalf("rc = %+v", rc)
+		}
+	})
+
 	t.Run("missing secret key is reported", func(t *testing.T) {
 		rc, missing := resolveConfig(ClerkProviderModel{}, empty)
 		if len(missing) != 1 {
