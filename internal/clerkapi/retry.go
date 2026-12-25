@@ -3,6 +3,8 @@ package clerkapi
 import (
 	"net/http"
 	"strconv"
+	"strings"
+	"sync"
 	"time"
 )
 
@@ -23,7 +25,47 @@ const maxWait = 30 * time.Second
 func HTTPClient() *http.Client {
 	base := http.DefaultTransport.(*http.Transport).Clone()
 	base.ResponseHeaderTimeout = 30 * time.Second
-	return &http.Client{Transport: &retryTransport{base: base, sleep: sleepContext}}
+	retry := &retryTransport{base: base, sleep: sleepContext}
+	return &http.Client{Transport: &userSettingsTransport{base: retry, sleep: sleepContext}}
+}
+
+// settleTime is the pause between two writes to the user settings. Clerk
+// still reads the old record for about 100 ms after a write.
+const settleTime = time.Second
+
+// userSettingsTransport sends the writes to the user settings of the instance
+// one at a time, with a pause between them. Clerk reads and writes these
+// settings as one record: a write that reads an old record undoes the
+// previous write, and both return a success.
+type userSettingsTransport struct {
+	base  http.RoundTripper
+	sleep func(*http.Request, time.Duration) error
+
+	mu   sync.Mutex
+	last time.Time // the end of the previous write
+}
+
+func (t *userSettingsTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if !writesUserSettings(req) {
+		return t.base.RoundTrip(req)
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if err := t.sleep(req, time.Until(t.last.Add(settleTime))); err != nil {
+		return nil, err
+	}
+	defer func() { t.last = time.Now() }()
+	return t.base.RoundTrip(req)
+}
+
+func writesUserSettings(req *http.Request) bool {
+	switch req.Method {
+	case http.MethodPatch:
+		return strings.HasSuffix(req.URL.Path, "/instance") || strings.HasSuffix(req.URL.Path, "/instance/restrictions")
+	case http.MethodPost:
+		return strings.HasSuffix(req.URL.Path, "/enterprise_connections")
+	}
+	return false
 }
 
 type retryTransport struct {
@@ -59,13 +101,14 @@ func (t *retryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 }
 
 // retryAfter returns the wait before the next attempt: the Retry-After
-// seconds when Clerk sends them, else 1, 2, 4, 8, and 16 seconds.
+// seconds plus one when Clerk sends them, else 1, 2, 4, 8, and 16 seconds.
+// Clerk rounds the seconds down, and sends 0 in the last second of the limit.
 func retryAfter(header string, attempt int) time.Duration {
 	wait := time.Second << attempt
 	if s, err := strconv.Atoi(header); err == nil && s >= 0 {
 		// Cap the seconds before the multiplication: a large value
 		// overflows time.Duration and gives a negative wait.
-		wait = time.Duration(min(s, int(maxWait/time.Second))) * time.Second
+		wait = time.Duration(min(s, int(maxWait/time.Second))+1) * time.Second
 	}
 	return min(wait, maxWait)
 }

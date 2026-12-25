@@ -6,6 +6,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- An apply no longer loses a change of `clerk_instance_restrictions` or
+  `clerk_instance_settings`. Clerk loses one of two writes to these settings
+  when they run at the same time, for example when the same apply creates a
+  `clerk_enterprise_connection`. The provider now sends these writes one at a
+  time, with a pause of one second between them. If you used 0.9.0 or
+  earlier, run a plan: it shows a lost change of the restrictions. Clerk does
+  not return `hibp`, so check that setting in the dashboard.
+- The retry of a rate-limited request (429) waits one second more than
+  `Retry-After`. Clerk rounds the value down and sends `0` in the last second
+  of the limit. Before, a client near Clerk used up its five retries at once.
+
 ## [0.9.0] - 2026-12-25
 
 ### Added
