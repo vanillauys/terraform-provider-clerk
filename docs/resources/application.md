@@ -3,12 +3,12 @@
 page_title: "clerk_application Resource - clerk"
 subcategory: ""
 description: |-
-  A Clerk application with its instances. It needs platform_api_key: the Platform API is a private beta of Clerk. Destroy deletes the application, its instances, and all their users, so add prevent_destroy to the lifecycle block of a real application.
+  A Clerk application with its instances. It needs platform_api_key: the Platform API is a private beta of Clerk. Destroy deletes the application, its instances, and all their users, so add prevent_destroy to the lifecycle block of a real application. Experimental: the tests use a mock server, so a minor release can change this resource.
 ---
 
 # clerk_application (Resource)
 
-A Clerk application with its instances. It needs `platform_api_key`: the Platform API is a private beta of Clerk. Destroy deletes the application, its instances, and all their users, so add `prevent_destroy` to the `lifecycle` block of a real application.
+A Clerk application with its instances. It needs `platform_api_key`: the Platform API is a private beta of Clerk. Destroy deletes the application, its instances, and all their users, so add `prevent_destroy` to the `lifecycle` block of a real application. Experimental: the tests use a mock server, so a minor release can change this resource.
 
 ## Example Usage
 

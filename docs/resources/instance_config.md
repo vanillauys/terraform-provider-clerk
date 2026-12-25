@@ -3,12 +3,12 @@
 page_title: "clerk_instance_config Resource - clerk"
 subcategory: ""
 description: |-
-  Settings of an instance that the Clerk Backend API does not have, for example the sign-in methods. It needs platform_api_key: the Platform API is a private beta of Clerk. The provider manages only the keys in config. Destroy only removes the resource from state: the instance keeps its settings.
+  Settings of an instance that the Clerk Backend API does not have, for example the sign-in methods. It needs platform_api_key: the Platform API is a private beta of Clerk. The provider manages only the keys in config. Destroy only removes the resource from state: the instance keeps its settings. Experimental: the tests use a mock server, so a minor release can change this resource.
 ---
 
 # clerk_instance_config (Resource)
 
-Settings of an instance that the Clerk Backend API does not have, for example the sign-in methods. It needs `platform_api_key`: the Platform API is a private beta of Clerk. The provider manages only the keys in `config`. Destroy only removes the resource from state: the instance keeps its settings.
+Settings of an instance that the Clerk Backend API does not have, for example the sign-in methods. It needs `platform_api_key`: the Platform API is a private beta of Clerk. The provider manages only the keys in `config`. Destroy only removes the resource from state: the instance keeps its settings. Experimental: the tests use a mock server, so a minor release can change this resource.
 
 ## Example Usage
 

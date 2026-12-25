@@ -44,7 +44,8 @@ func (d *applicationDataSource) Metadata(_ context.Context, req datasource.Metad
 func (d *applicationDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "One Clerk application with its instances, looked up by id. It needs `platform_api_key`: the " +
-			"Platform API is a private beta of Clerk.",
+			"Platform API is a private beta of Clerk. " +
+			"Experimental: the tests use a mock server, so a minor release can change this data source.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Required:    true,

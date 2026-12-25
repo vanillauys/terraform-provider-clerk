@@ -58,7 +58,8 @@ func (r *applicationResource) Schema(_ context.Context, _ resource.SchemaRequest
 	resp.Schema = schema.Schema{
 		Description: "A Clerk application with its instances. It needs `platform_api_key`: the Platform API is a private " +
 			"beta of Clerk. Destroy deletes the application, its instances, and all their users, so add " +
-			"`prevent_destroy` to the `lifecycle` block of a real application.",
+			"`prevent_destroy` to the `lifecycle` block of a real application. " +
+			"Experimental: the tests use a mock server, so a minor release can change this resource.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:    true,

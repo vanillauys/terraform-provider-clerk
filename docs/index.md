@@ -33,7 +33,10 @@ The provider authenticates with the instance secret key (`sk_test_...` or
 `clerk_application`, `clerk_application_domain`, and `clerk_instance_config`
 use the Platform API, which is a private beta of Clerk. They need
 `platform_api_key` (`ak_...`) or the `CLERK_PLATFORM_API_KEY` environment
-variable. A provider block needs at least one of the two keys.
+variable. A provider block needs at least one of the two keys. These
+resources and the `clerk_application` data source are experimental: their
+tests use a mock server, so a minor release can change them, also after
+v1.0.0.
 
 This provider is pre-1.0: breaking changes can land in minor releases until
 v1.0.0. Pin an exact version if you need stability.

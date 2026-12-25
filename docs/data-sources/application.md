@@ -3,12 +3,12 @@
 page_title: "clerk_application Data Source - clerk"
 subcategory: ""
 description: |-
-  One Clerk application with its instances, looked up by id. It needs platform_api_key: the Platform API is a private beta of Clerk.
+  One Clerk application with its instances, looked up by id. It needs platform_api_key: the Platform API is a private beta of Clerk. Experimental: the tests use a mock server, so a minor release can change this data source.
 ---
 
 # clerk_application (Data Source)
 
-One Clerk application with its instances, looked up by id. It needs `platform_api_key`: the Platform API is a private beta of Clerk.
+One Clerk application with its instances, looked up by id. It needs `platform_api_key`: the Platform API is a private beta of Clerk. Experimental: the tests use a mock server, so a minor release can change this data source.
 
 ## Example Usage
 
