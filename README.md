@@ -23,7 +23,8 @@ dashboard.
 - **3 resources and 1 data source** for the
   [Clerk Platform API](https://clerk.com/docs/reference/platform-api), which
   creates and configures applications. That API is a private beta, so the
-  tests run against a mock server.
+  tests run against a mock server, and these resources are
+  [experimental](#stability).
 - **Explicit defaults.** When you remove an optional attribute, it reverts
   to the Clerk default. An acceptance step reads the record from the API to
   prove each revert.
@@ -204,6 +205,11 @@ From v1.0.0, the provider follows [semantic versioning](https://semver.org):
   changes what an existing attribute does needs a major release. The schema
   snapshot test (`internal/provider/testdata/schema.json`) fails on such a
   change.
+- The Platform API resources are experimental, and this promise does not
+  include them: `clerk_application`, `clerk_application_domain`,
+  `clerk_instance_config`, and the `clerk_application` data source. A minor
+  release can change them until their tests run against the real API. The
+  CHANGELOG flags each change.
 
 Pin the minor version, for example `~> 1.0`, to get fixes and additions
 without a breaking change.

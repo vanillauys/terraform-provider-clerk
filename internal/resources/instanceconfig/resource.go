@@ -52,7 +52,8 @@ func (r *configResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 	resp.Schema = schema.Schema{
 		Description: "Settings of an instance that the Clerk Backend API does not have, for example the sign-in methods. " +
 			"It needs `platform_api_key`: the Platform API is a private beta of Clerk. The provider manages only the " +
-			"keys in `config`. Destroy only removes the resource from state: the instance keeps its settings.",
+			"keys in `config`. Destroy only removes the resource from state: the instance keeps its settings. " +
+			"Experimental: the tests use a mock server, so a minor release can change this resource.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:    true,

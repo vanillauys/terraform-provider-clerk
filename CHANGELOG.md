@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Platform API resources are experimental: `clerk_application`,
+  `clerk_application_domain`, `clerk_instance_config`, and the
+  `clerk_application` data source. Their tests use a mock server, so a minor
+  release can change them, also after v1.0.0. Their behavior is the same as
+  in 0.10.0.
+
 ## [0.10.0] - 2026-12-25
 
 ### Added

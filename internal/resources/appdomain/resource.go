@@ -58,7 +58,8 @@ func (r *domainResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 	resp.Schema = schema.Schema{
 		Description: "A provider domain of the production instance of a `clerk_application`. It needs " +
 			"`platform_api_key`: the Platform API is a private beta of Clerk. Clerk has no update for a domain, so each " +
-			"change forces a replacement. For a satellite domain, use `clerk_domain`.",
+			"change forces a replacement. For a satellite domain, use `clerk_domain`. " +
+			"Experimental: the tests use a mock server, so a minor release can change this resource.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:    true,
