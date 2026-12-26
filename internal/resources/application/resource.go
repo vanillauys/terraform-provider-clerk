@@ -4,9 +4,11 @@ package application
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -20,10 +22,11 @@ import (
 )
 
 var (
-	_ resource.Resource                = (*applicationResource)(nil)
-	_ resource.ResourceWithConfigure   = (*applicationResource)(nil)
-	_ resource.ResourceWithImportState = (*applicationResource)(nil)
-	_ resource.ResourceWithModifyPlan  = (*applicationResource)(nil)
+	_ resource.Resource                   = (*applicationResource)(nil)
+	_ resource.ResourceWithConfigure      = (*applicationResource)(nil)
+	_ resource.ResourceWithImportState    = (*applicationResource)(nil)
+	_ resource.ResourceWithModifyPlan     = (*applicationResource)(nil)
+	_ resource.ResourceWithValidateConfig = (*applicationResource)(nil)
 )
 
 type applicationResource struct {
@@ -37,6 +40,8 @@ type resourceModel struct {
 	Domain           types.String `tfsdk:"domain"`
 	ProxyPath        types.String `tfsdk:"proxy_path"`
 	Template         types.String `tfsdk:"template"`
+	Logo             types.String `tfsdk:"logo"`
+	Favicon          types.String `tfsdk:"favicon"`
 	Instances        types.Map    `tfsdk:"instances"`
 }
 
@@ -51,6 +56,15 @@ func NewResource() resource.Resource { return &applicationResource{} }
 
 func (r *applicationResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_application"
+}
+
+func imageAttr(name string) schema.Attribute {
+	return schema.StringAttribute{
+		Optional: true,
+		Description: name + " of the application: the base64 content of the image file, from the `filebase64` " +
+			"function. Clerk does not return it, so the provider cannot detect drift on it. If you remove it, the " +
+			"provider deletes the image.",
+	}
 }
 
 func (r *applicationResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
@@ -92,6 +106,8 @@ func (r *applicationResource) Schema(_ context.Context, _ resource.SchemaRequest
 				Description: "Template with the first configuration, for example `b2b-saas`, `b2c-saas`, or `waitlist`." +
 					createOnly,
 			},
+			"logo":    imageAttr("Logo"),
+			"favicon": imageAttr("Favicon"),
 			"instances": schema.MapNestedAttribute{
 				Computed: true,
 				Description: "Instances of the application, by environment type (`development` or `production`). Use the " +
@@ -126,6 +142,19 @@ func (r *applicationResource) Configure(_ context.Context, req resource.Configur
 	resp.Diagnostics.Append(diags...)
 	if p != nil {
 		r.platform = p
+	}
+}
+
+// ValidateConfig rejects an image that is not base64 before Clerk creates the
+// application.
+func (r *applicationResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	for _, kind := range []string{"logo", "favicon"} {
+		var image types.String
+		resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(kind), &image)...)
+		if _, err := base64.StdEncoding.DecodeString(image.ValueString()); err != nil {
+			resp.Diagnostics.AddAttributeError(path.Root(kind), "Invalid image",
+				fmt.Sprintf("The value must be the base64 content of a file. Use the filebase64 function: %s", err))
+		}
 	}
 }
 
@@ -176,6 +205,32 @@ func flatten(a *clerkapi.Application, m *resourceModel) {
 	m.Instances = types.MapValueMust(types.ObjectType{AttrTypes: instanceTypes}, instances)
 }
 
+// updateImages uploads each image that is not in the state, and deletes each
+// one that left the config.
+func (r *applicationResource) updateImages(ctx context.Context, plan, state resourceModel, diags *diag.Diagnostics) {
+	for kind, v := range map[string][2]types.String{
+		"logo":    {plan.Logo, state.Logo},
+		"favicon": {plan.Favicon, state.Favicon},
+	} {
+		if v[0].Equal(v[1]) {
+			continue
+		}
+		if v[0].IsNull() {
+			if err := r.platform.DeleteApplicationImage(ctx, plan.ID.ValueString(), kind); err != nil {
+				diags.AddAttributeError(path.Root(kind), "Deleting the "+kind+" of the application", err.Error())
+			}
+			continue
+		}
+		image, err := base64.StdEncoding.DecodeString(v[0].ValueString())
+		if err == nil {
+			err = r.platform.UploadApplicationImage(ctx, plan.ID.ValueString(), kind, image)
+		}
+		if err != nil {
+			diags.AddAttributeError(path.Root(kind), "Uploading the "+kind+" of the application", err.Error())
+		}
+	}
+}
+
 func (r *applicationResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan resourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
@@ -204,6 +259,7 @@ func (r *applicationResource) Create(ctx context.Context, req resource.CreateReq
 	}
 	flatten(a, &plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	r.updateImages(ctx, plan, resourceModel{}, &resp.Diagnostics)
 }
 
 func (r *applicationResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -228,8 +284,9 @@ func (r *applicationResource) Read(ctx context.Context, req resource.ReadRequest
 }
 
 func (r *applicationResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan resourceModel
+	var plan, state resourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -240,8 +297,12 @@ func (r *applicationResource) Update(ctx context.Context, req resource.UpdateReq
 		resp.Diagnostics.AddError("Updating application", err.Error())
 		return
 	}
-	// The name is the only field that changes. The plan has the instances of
-	// the state, with their secret keys.
+	r.updateImages(ctx, plan, state, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	// The name is the only field of the response that changes. The plan has the
+	// instances of the state, with their secret keys.
 	plan.Name = types.StringValue(updated.Name)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }

@@ -30,6 +30,7 @@ type redirectURLResource struct {
 type resourceModel struct {
 	ID  types.String `tfsdk:"id"`
 	URL types.String `tfsdk:"url"`
+	tfutil.Timestamps
 }
 
 func NewResource() resource.Resource { return &redirectURLResource{} }
@@ -43,6 +44,8 @@ func (r *redirectURLResource) Schema(_ context.Context, _ resource.SchemaRequest
 		Description: "An entry in the allowlist of redirect URLs for OAuth and SSO flows. " +
 			"Clerk rejects a sign-in redirect to a URL that is not on this list.",
 		Attributes: map[string]schema.Attribute{
+			"created_at": tfutil.CreatedAtAttribute(),
+			"updated_at": tfutil.UpdatedAtAttribute(),
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "Redirect URL id.",
@@ -83,6 +86,7 @@ func (r *redirectURLResource) Create(ctx context.Context, req resource.CreateReq
 		return
 	}
 	plan.ID = types.StringValue(created.ID)
+	plan.Timestamps = tfutil.NewTimestamps(created.CreatedAt, created.UpdatedAt)
 	plan.URL = types.StringValue(created.URL)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
@@ -105,6 +109,7 @@ func (r *redirectURLResource) Read(ctx context.Context, req resource.ReadRequest
 		return
 	}
 	state.URL = types.StringValue(u.URL)
+	state.Timestamps = tfutil.NewTimestamps(u.CreatedAt, u.UpdatedAt)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 

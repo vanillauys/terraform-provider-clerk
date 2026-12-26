@@ -1,8 +1,10 @@
 package clerkapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"mime/multipart"
 	"net/http"
 	"net/url"
 
@@ -60,12 +62,50 @@ func (p *Platform) DeleteApplication(ctx context.Context, id string) error {
 	return err
 }
 
+// upload is the body of a request with one file.
+type upload []byte
+
+// ToQuery implements clerk.Params.
+func (upload) ToQuery() url.Values { return nil }
+
+// ToMultipart implements clerk.Params.
+func (u upload) ToMultipart() ([]byte, string, error) {
+	var body bytes.Buffer
+	w := multipart.NewWriter(&body)
+	part, err := w.CreateFormFile("file", "image")
+	if err != nil {
+		return nil, "", err
+	}
+	if _, err := part.Write(u); err != nil {
+		return nil, "", err
+	}
+	if err := w.Close(); err != nil {
+		return nil, "", err
+	}
+	return body.Bytes(), w.FormDataContentType(), nil
+}
+
+// UploadApplicationImage calls POST /platform/applications/{id}/{kind}. The
+// kind is "logo" or "favicon".
+func (p *Platform) UploadApplicationImage(ctx context.Context, id, kind string, image []byte) error {
+	req := clerk.NewMultipartAPIRequest(http.MethodPost, applicationPath(id)+"/"+kind)
+	req.SetParams(upload(image))
+	return p.backend.Call(ctx, req, &clerk.APIResource{})
+}
+
+// DeleteApplicationImage calls DELETE /platform/applications/{id}/{kind}.
+func (p *Platform) DeleteApplicationImage(ctx context.Context, id, kind string) error {
+	_, err := call[clerk.APIResource](ctx, p.backend, http.MethodDelete, applicationPath(id)+"/"+kind, nil)
+	return err
+}
+
 // ApplicationDomain is a domain of the production instance of an application.
 type ApplicationDomain struct {
 	clerk.APIResource
 	ID                string      `json:"id"`
 	Name              string      `json:"name"`
 	IsProviderDomain  bool        `json:"is_provider_domain"`
+	IsSatellite       bool        `json:"is_satellite"`
 	FrontendAPIURL    string      `json:"frontend_api_url"`
 	AccountsPortalURL *string     `json:"accounts_portal_url"`
 	ProxyURL          *string     `json:"proxy_url"`

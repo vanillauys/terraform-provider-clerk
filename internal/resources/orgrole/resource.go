@@ -41,6 +41,7 @@ type resourceModel struct {
 	Permissions             types.Set    `tfsdk:"permissions"`
 	IsCreatorEligible       types.Bool   `tfsdk:"is_creator_eligible"`
 	IncludeInInitialRoleSet types.Bool   `tfsdk:"include_in_initial_role_set"`
+	tfutil.Timestamps
 }
 
 func NewResource() resource.Resource { return &roleResource{} }
@@ -53,6 +54,8 @@ func (r *roleResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 	resp.Schema = schema.Schema{
 		Description: "A custom organization role with its permission set.",
 		Attributes: map[string]schema.Attribute{
+			"created_at": tfutil.CreatedAtAttribute(),
+			"updated_at": tfutil.UpdatedAtAttribute(),
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "Role id (`role_...`).",
@@ -103,6 +106,7 @@ func (r *roleResource) Configure(_ context.Context, req resource.ConfigureReques
 
 func flatten(ctx context.Context, role *clerk.OrganizationRole, m *resourceModel, diags *diag.Diagnostics) {
 	m.ID = types.StringValue(role.ID)
+	m.Timestamps = tfutil.NewTimestamps(role.CreatedAt, role.UpdatedAt)
 	m.Name = types.StringValue(role.Name)
 	m.Key = types.StringValue(role.Key)
 	m.Description = tfutil.NullIfEmpty(role.Description)

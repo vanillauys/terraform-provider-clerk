@@ -45,7 +45,9 @@ resource "clerk_organization" "acme" {
 
 ### Read-Only
 
+- `created_at` (String) Time of the creation, in RFC 3339 format.
 - `id` (String) Organization id (`org_...`).
+- `updated_at` (String) Time of the last change, in RFC 3339 format.
 
 ## Import
 

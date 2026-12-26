@@ -35,6 +35,7 @@ type resourceModel struct {
 	Key         types.String `tfsdk:"key"`
 	Description types.String `tfsdk:"description"`
 	Type        types.String `tfsdk:"type"`
+	tfutil.Timestamps
 }
 
 func NewResource() resource.Resource { return &permissionResource{} }
@@ -48,6 +49,8 @@ func (r *permissionResource) Schema(_ context.Context, _ resource.SchemaRequest,
 		Description: "A custom organization permission. Reference its id in the `permissions` " +
 			"set of a `clerk_organization_role`.",
 		Attributes: map[string]schema.Attribute{
+			"created_at": tfutil.CreatedAtAttribute(),
+			"updated_at": tfutil.UpdatedAtAttribute(),
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "Permission id (`perm_...`).",
@@ -85,6 +88,7 @@ func (r *permissionResource) Configure(_ context.Context, req resource.Configure
 
 func flatten(p *clerk.OrganizationPermission, m *resourceModel) {
 	m.ID = types.StringValue(p.ID)
+	m.Timestamps = tfutil.NewTimestamps(p.CreatedAt, p.UpdatedAt)
 	m.Name = types.StringValue(p.Name)
 	m.Key = types.StringValue(p.Key)
 	m.Description = tfutil.NullIfEmpty(p.Description)

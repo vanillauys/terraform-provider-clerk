@@ -37,6 +37,7 @@ type resourceModel struct {
 	ProxyURL          types.String `tfsdk:"proxy_url"`
 	IsSatellite       types.Bool   `tfsdk:"is_satellite"`
 	FrontendAPIURL    types.String `tfsdk:"frontend_api_url"`
+	AccountsPortalURL types.String `tfsdk:"accounts_portal_url"`
 	DevelopmentOrigin types.String `tfsdk:"development_origin"`
 }
 
@@ -75,6 +76,10 @@ func (r *domainResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				Computed:    true,
 				Description: "Frontend API URL for this domain.",
 			},
+			"accounts_portal_url": schema.StringAttribute{
+				Computed:    true,
+				Description: "URL of the account portal on the domain. It is null for a satellite domain.",
+			},
 			"development_origin": schema.StringAttribute{
 				Computed:    true,
 				Description: "Origin of the development instance.",
@@ -97,6 +102,7 @@ func flatten(d *clerk.Domain, m *resourceModel) {
 	m.ProxyURL = tfutil.NullIfEmpty(d.ProxyURL)
 	m.IsSatellite = types.BoolValue(d.IsSatellite)
 	m.FrontendAPIURL = types.StringValue(d.FrontendAPIURL)
+	m.AccountsPortalURL = tfutil.NullIfEmpty(d.AccountPortalURL)
 	m.DevelopmentOrigin = types.StringValue(d.DevelopmentOrigin)
 }
 

@@ -48,9 +48,12 @@ output "saml_sp_entity_id" {
 - `active` (Boolean) Enable the connection for sign-ins. Defaults to `false`.
 - `allow_idp_initiated` (Boolean) Allow identity-provider-initiated flows. Defaults to `false`.
 - `allow_subdomains` (Boolean) Match subdomains of `domain` too. Defaults to `false`.
+- `attribute_mapping` (Object) SAML attributes that hold the user id, the email address, the first name, and the last name of the user. Set all four. If you do not set it, Clerk uses its defaults for the identity provider. If you remove it, the connection keeps the mapping. (see [below for nested schema](#nestedatt--attribute_mapping))
+- `disable_additional_identifications` (Boolean) Do not let the users of the connection add other identifications, for example a second email address. If you do not set it, the provider does not manage it. If you remove it, it becomes `true`.
 - `force_authn` (Boolean) Force re-authentication at the identity provider on each sign-in. Defaults to `false`.
 - `idp_certificate` (String) X.509 certificate of the identity provider.
 - `idp_entity_id` (String) Entity id of the identity provider.
+- `idp_metadata` (String) Metadata of the identity provider as XML, in place of `idp_metadata_url`. It has the same effect on the other `idp_` fields.
 - `idp_metadata_url` (String) Metadata URL of the identity provider. Clerk fills the other `idp_` fields from it, so the `idp_` fields have no default: if you remove one, the connection keeps its current value.
 - `idp_sso_url` (String) Single-sign-on URL of the identity provider.
 - `organization_id` (String) Restrict the connection to one organization.
@@ -59,9 +62,22 @@ output "saml_sp_entity_id" {
 ### Read-Only
 
 - `acs_url` (String) Assertion consumer service URL — configure this at the identity provider.
+- `created_at` (String) Time of the creation, in RFC 3339 format.
 - `id` (String) SAML connection id (`samlc_...`).
 - `sp_entity_id` (String) Service provider entity id — configure this at the identity provider.
 - `sp_metadata_url` (String) Service provider metadata URL.
+- `updated_at` (String) Time of the last change, in RFC 3339 format.
+- `user_count` (Number) Number of users of the connection.
+
+<a id="nestedatt--attribute_mapping"></a>
+### Nested Schema for `attribute_mapping`
+
+Optional:
+
+- `email_address` (String)
+- `first_name` (String)
+- `last_name` (String)
+- `user_id` (String)
 
 ## Import
 

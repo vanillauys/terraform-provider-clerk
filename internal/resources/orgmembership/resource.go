@@ -42,6 +42,7 @@ type resourceModel struct {
 	RoleName        types.String         `tfsdk:"role_name"`
 	PublicMetadata  jsontypes.Normalized `tfsdk:"public_metadata"`
 	PrivateMetadata jsontypes.Normalized `tfsdk:"private_metadata"`
+	tfutil.Timestamps
 }
 
 func NewResource() resource.Resource { return &membershipResource{} }
@@ -54,6 +55,8 @@ func (r *membershipResource) Schema(_ context.Context, _ resource.SchemaRequest,
 	resp.Schema = schema.Schema{
 		Description: "One user's membership in one organization.",
 		Attributes: map[string]schema.Attribute{
+			"created_at": tfutil.CreatedAtAttribute(),
+			"updated_at": tfutil.UpdatedAtAttribute(),
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "Membership id (`orgmem_...`).",
@@ -113,6 +116,7 @@ func flatten(m *clerk.OrganizationMembership, model *resourceModel) {
 	model.PublicMetadata = managedMetadata(model.PublicMetadata, m.PublicMetadata, imported)
 	model.PrivateMetadata = managedMetadata(model.PrivateMetadata, m.PrivateMetadata, imported)
 	model.ID = types.StringValue(m.ID)
+	model.Timestamps = tfutil.NewTimestamps(m.CreatedAt, m.UpdatedAt)
 	if m.Organization != nil {
 		model.OrganizationID = types.StringValue(m.Organization.ID)
 	}

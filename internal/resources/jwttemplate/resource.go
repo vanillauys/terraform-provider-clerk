@@ -44,6 +44,7 @@ type resourceModel struct {
 	SigningKey          types.String         `tfsdk:"signing_key"`
 	SigningKeyWo        types.String         `tfsdk:"signing_key_wo"`
 	SigningKeyWoVersion types.Int64          `tfsdk:"signing_key_wo_version"`
+	tfutil.Timestamps
 }
 
 func NewResource() resource.Resource { return &jwtTemplateResource{} }
@@ -57,6 +58,8 @@ func (r *jwtTemplateResource) Schema(_ context.Context, _ resource.SchemaRequest
 		Description: "A JWT template. A template defines the shape of the tokens that Clerk mints " +
 			"for a session, with custom claims and a custom lifetime.",
 		Attributes: map[string]schema.Attribute{
+			"created_at": tfutil.CreatedAtAttribute(),
+			"updated_at": tfutil.UpdatedAtAttribute(),
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "JWT template id.",
@@ -155,6 +158,7 @@ func (r *jwtTemplateResource) Configure(_ context.Context, req resource.Configur
 // alone: Clerk never returns it, so the configured value stays in state.
 func flatten(t *clerk.JWTTemplate, m *resourceModel) {
 	m.ID = types.StringValue(t.ID)
+	m.Timestamps = tfutil.NewTimestamps(t.CreatedAt, t.UpdatedAt)
 	m.Name = types.StringValue(t.Name)
 	if len(t.Claims) > 0 {
 		m.Claims = jsontypes.NewNormalizedValue(string(t.Claims))

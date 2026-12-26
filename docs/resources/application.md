@@ -26,6 +26,8 @@ resource "clerk_application" "shop" {
   name              = "Shop"
   environment_types = ["development", "production"]
   domain            = "shop.example.com"
+  logo              = filebase64("${path.module}/logo.png")
+  favicon           = filebase64("${path.module}/favicon.png")
 
   # A destroy deletes the application and all its users.
   lifecycle {
@@ -57,6 +59,8 @@ resource "clerk_instance_restrictions" "shop_dev" {
 
 - `domain` (String) Domain of the production instance. Clerk uses it only on create, so the provider rejects a later change.
 - `environment_types` (Set of String) Instances to create: `development`, `production`, or both. If you do not set it, Clerk creates a development instance. Clerk uses it only on create. If you add an instance in the dashboard later, add it here too.
+- `favicon` (String) Favicon of the application: the base64 content of the image file, from the `filebase64` function. Clerk does not return it, so the provider cannot detect drift on it. If you remove it, the provider deletes the image.
+- `logo` (String) Logo of the application: the base64 content of the image file, from the `filebase64` function. Clerk does not return it, so the provider cannot detect drift on it. If you remove it, the provider deletes the image.
 - `proxy_path` (String) Proxy path for a provider domain, for example `/__clerk`. Clerk uses it only on create, so the provider rejects a later change.
 - `template` (String) Template with the first configuration, for example `b2b-saas`, `b2c-saas`, or `waitlist`. Clerk uses it only on create, so the provider rejects a later change.
 

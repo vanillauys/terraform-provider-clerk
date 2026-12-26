@@ -38,6 +38,8 @@ resource "clerk_application_domain" "preview" {
 - `cname_targets` (Attributes List) CNAME records that Clerk needs. Create them with the provider of your DNS zone. (see [below for nested schema](#nestedatt--cname_targets))
 - `frontend_api_url` (String) URL of the Clerk Frontend API on the domain.
 - `id` (String) Domain id.
+- `is_provider_domain` (Boolean) `true` when a hosting provider owns the domain, for example `example.vercel.app`.
+- `is_satellite` (Boolean) `true` for a satellite domain.
 
 <a id="nestedatt--cname_targets"></a>
 ### Nested Schema for `cname_targets`

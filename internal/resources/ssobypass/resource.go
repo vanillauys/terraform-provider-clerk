@@ -31,6 +31,7 @@ type ssoBypassResource struct {
 type resourceModel struct {
 	ID     types.String `tfsdk:"id"`
 	UserID types.String `tfsdk:"user_id"`
+	tfutil.Timestamps
 }
 
 // NewResource returns the clerk_sso_bypass_allowlist_user resource.
@@ -46,6 +47,8 @@ func (r *ssoBypassResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 			"connection is down. The user must have a verified email address on a domain of a " +
 			"`clerk_enterprise_connection`.",
 		Attributes: map[string]schema.Attribute{
+			"created_at": tfutil.CreatedAtAttribute(),
+			"updated_at": tfutil.UpdatedAtAttribute(),
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "Same value as `user_id`.",
@@ -78,11 +81,13 @@ func (r *ssoBypassResource) Create(ctx context.Context, req resource.CreateReque
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if err := r.client.AddSSOBypassUser(ctx, plan.UserID.ValueString()); err != nil {
+	added, err := r.client.AddSSOBypassUser(ctx, plan.UserID.ValueString())
+	if err != nil {
 		resp.Diagnostics.AddError("Adding SSO bypass user", err.Error())
 		return
 	}
 	plan.ID = plan.UserID
+	plan.Timestamps = tfutil.NewTimestamps(added.CreatedAt, added.UpdatedAt)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -97,13 +102,15 @@ func (r *ssoBypassResource) Read(ctx context.Context, req resource.ReadRequest, 
 		resp.Diagnostics.AddError("Listing SSO bypass users", err.Error())
 		return
 	}
-	if !slices.Contains(users, state.ID.ValueString()) {
+	i := slices.IndexFunc(users, func(u clerkapi.SSOBypassUser) bool { return u.UserID == state.ID.ValueString() })
+	if i < 0 {
 		resp.Diagnostics.AddWarning("SSO bypass user not found",
 			fmt.Sprintf("user %s is no longer on the SSO bypass allowlist; removing it from state", state.ID.ValueString()))
 		resp.State.RemoveResource(ctx)
 		return
 	}
 	state.UserID = state.ID
+	state.Timestamps = tfutil.NewTimestamps(users[i].CreatedAt, users[i].UpdatedAt)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 

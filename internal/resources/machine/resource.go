@@ -42,6 +42,7 @@ type resourceModel struct {
 	DefaultTokenTTL types.Int64  `tfsdk:"default_token_ttl"`
 	ScopedMachines  types.Set    `tfsdk:"scoped_machines"`
 	SecretKey       types.String `tfsdk:"secret_key"`
+	tfutil.Timestamps
 }
 
 func NewResource() resource.Resource { return &machineResource{} }
@@ -54,6 +55,8 @@ func (r *machineResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 	resp.Schema = schema.Schema{
 		Description: "A machine-to-machine identity with its own secret key.",
 		Attributes: map[string]schema.Attribute{
+			"created_at": tfutil.CreatedAtAttribute(),
+			"updated_at": tfutil.UpdatedAtAttribute(),
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "Machine id (`mch_...`).",
@@ -100,6 +103,7 @@ func (r *machineResource) Configure(_ context.Context, req resource.ConfigureReq
 
 func flatten(ctx context.Context, m *clerk.MachineWithScopedMachines, model *resourceModel, diags *diag.Diagnostics) {
 	model.ID = types.StringValue(m.ID)
+	model.Timestamps = tfutil.NewTimestamps(m.CreatedAt, m.UpdatedAt)
 	model.Name = types.StringValue(m.Name)
 	model.DefaultTokenTTL = types.Int64Value(m.DefaultTokenTTL)
 	ids := make([]string, 0, len(m.ScopedMachines))

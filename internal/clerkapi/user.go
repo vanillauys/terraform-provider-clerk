@@ -57,6 +57,24 @@ func (c *Client) RemoveUserPassword(ctx context.Context, id string) error {
 	return err
 }
 
+// DeleteUserTOTP calls DELETE /users/{id}/totp.
+func (c *Client) DeleteUserTOTP(ctx context.Context, id string) error {
+	_, err := call[clerk.APIResource](ctx, c.backend, http.MethodDelete, userPath(id)+"/totp", nil)
+	return err
+}
+
+// DeleteUserBackupCodes calls DELETE /users/{id}/backup_code.
+func (c *Client) DeleteUserBackupCodes(ctx context.Context, id string) error {
+	_, err := call[clerk.APIResource](ctx, c.backend, http.MethodDelete, userPath(id)+"/backup_code", nil)
+	return err
+}
+
+// DeleteUserWeb3Wallet calls DELETE /users/{id}/web3_wallets/{wallet}.
+func (c *Client) DeleteUserWeb3Wallet(ctx context.Context, id, wallet string) error {
+	_, err := call[clerk.DeletedResource](ctx, c.backend, http.MethodDelete, userPath(id)+"/web3_wallets/"+url.PathEscape(wallet), nil)
+	return err
+}
+
 // DeleteUser calls DELETE /users/{id}.
 func (c *Client) DeleteUser(ctx context.Context, id string) error {
 	_, err := call[clerk.DeletedResource](ctx, c.backend, http.MethodDelete, userPath(id), nil)

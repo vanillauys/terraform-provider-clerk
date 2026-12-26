@@ -48,9 +48,11 @@ output "partner_portal_client_secret" {
 - `authorize_url` (String) Authorization endpoint.
 - `client_id` (String) OAuth client id.
 - `client_secret` (String, Sensitive) OAuth client secret. Clerk returns it once, on create; the provider keeps that value in state. Null for a public client. Replace the resource to rotate it.
+- `created_at` (String) Time of the creation, in RFC 3339 format.
 - `discovery_url` (String) OIDC discovery endpoint.
 - `id` (String) OAuth application id.
 - `token_fetch_url` (String) Token endpoint.
+- `updated_at` (String) Time of the last change, in RFC 3339 format.
 - `user_info_url` (String) User info endpoint.
 
 ## Import

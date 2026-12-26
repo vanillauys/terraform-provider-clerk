@@ -33,12 +33,14 @@ type orgDomainResource struct {
 }
 
 type resourceModel struct {
-	ID                 types.String `tfsdk:"id"`
-	OrganizationID     types.String `tfsdk:"organization_id"`
-	Name               types.String `tfsdk:"name"`
-	EnrollmentMode     types.String `tfsdk:"enrollment_mode"`
-	Verified           types.Bool   `tfsdk:"verified"`
-	VerificationStatus types.String `tfsdk:"verification_status"`
+	ID                      types.String `tfsdk:"id"`
+	OrganizationID          types.String `tfsdk:"organization_id"`
+	Name                    types.String `tfsdk:"name"`
+	EnrollmentMode          types.String `tfsdk:"enrollment_mode"`
+	Verified                types.Bool   `tfsdk:"verified"`
+	VerificationStatus      types.String `tfsdk:"verification_status"`
+	AffiliationEmailAddress types.String `tfsdk:"affiliation_email_address"`
+	tfutil.Timestamps
 }
 
 func NewResource() resource.Resource { return &orgDomainResource{} }
@@ -52,6 +54,8 @@ func (r *orgDomainResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 		Description: "A verified domain of an organization, for enrollment by email domain. " +
 			"Needs `domains_enabled = true` on `clerk_instance_organization_settings`.",
 		Attributes: map[string]schema.Attribute{
+			"created_at": tfutil.CreatedAtAttribute(),
+			"updated_at": tfutil.UpdatedAtAttribute(),
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "Organization domain id (`orgdmn_...`).",
@@ -89,6 +93,10 @@ func (r *orgDomainResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				Computed:    true,
 				Description: "Verification status that Clerk reports, for example `verified` or `unverified`.",
 			},
+			"affiliation_email_address": schema.StringAttribute{
+				Computed:    true,
+				Description: "Affiliation email address of the domain, if Clerk has one.",
+			},
 		},
 	}
 }
@@ -105,9 +113,11 @@ func (r *orgDomainResource) Configure(_ context.Context, req resource.ConfigureR
 // caller set it: the API reports the verification object instead.
 func flatten(d *clerk.OrganizationDomain, m *resourceModel) {
 	m.ID = types.StringValue(d.ID)
+	m.Timestamps = tfutil.NewTimestamps(d.CreatedAt, d.UpdatedAt)
 	m.OrganizationID = types.StringValue(d.OrganizationID)
 	m.Name = types.StringValue(d.Name)
 	m.EnrollmentMode = types.StringValue(d.EnrollmentMode)
+	m.AffiliationEmailAddress = tfutil.NullIfEmpty(d.AffiliationEmailAddress)
 	if d.Verification != nil {
 		m.VerificationStatus = types.StringValue(d.Verification.Status)
 	} else {

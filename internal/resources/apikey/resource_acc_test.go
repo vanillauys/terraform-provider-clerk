@@ -48,6 +48,8 @@ resource "clerk_api_key" "test" {
 					resource.TestCheckResourceAttr("clerk_api_key.test", "claims", "{}"),
 					resource.TestCheckResourceAttrSet("clerk_api_key.test", "secret"),
 					resource.TestCheckResourceAttr("clerk_api_key.test", "type", "api_key"),
+					resource.TestCheckResourceAttrSet("clerk_api_key.test", "created_at"),
+					resource.TestCheckNoResourceAttr("clerk_api_key.test", "last_used_at"),
 				),
 			},
 			{

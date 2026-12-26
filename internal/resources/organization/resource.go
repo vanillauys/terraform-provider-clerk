@@ -43,6 +43,7 @@ type resourceModel struct {
 	RoleSetKey                    types.String         `tfsdk:"role_set_key"`
 	SelfServeSSOEnabled           types.Bool           `tfsdk:"self_serve_sso_enabled"`
 	SelfServeDirectorySyncEnabled types.Bool           `tfsdk:"self_serve_directory_sync_enabled"`
+	tfutil.Timestamps
 }
 
 func NewResource() resource.Resource { return &organizationResource{} }
@@ -56,6 +57,8 @@ func (r *organizationResource) Schema(_ context.Context, _ resource.SchemaReques
 		Description: "An organization of the instance. The organizations feature must be on " +
 			"(see `clerk_instance_organization_settings`).",
 		Attributes: map[string]schema.Attribute{
+			"created_at": tfutil.CreatedAtAttribute(),
+			"updated_at": tfutil.UpdatedAtAttribute(),
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "Organization id (`org_...`).",
@@ -160,6 +163,7 @@ func flatten(o *clerkapi.Organization, m *resourceModel) {
 		m.SelfServeDirectorySyncEnabled = types.BoolValue(o.SelfServeDirectorySyncEnabled)
 	}
 	m.ID = types.StringValue(o.ID)
+	m.Timestamps = tfutil.NewTimestamps(o.CreatedAt, o.UpdatedAt)
 	m.Name = types.StringValue(o.Name)
 	m.Slug = types.StringValue(o.Slug)
 	m.MaxAllowedMemberships = types.Int64Value(o.MaxAllowedMemberships)

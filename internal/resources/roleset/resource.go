@@ -38,6 +38,7 @@ type resourceModel struct {
 	DefaultRoleKey types.String `tfsdk:"default_role_key"`
 	CreatorRoleKey types.String `tfsdk:"creator_role_key"`
 	Type           types.String `tfsdk:"type"`
+	tfutil.Timestamps
 }
 
 // NewResource returns the clerk_role_set resource.
@@ -53,6 +54,8 @@ func (r *roleSetResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 			"one role set (see `role_set_key` of `clerk_organization`). Clerk " +
 			"does not delete a role set that an organization uses, so move the organization first.",
 		Attributes: map[string]schema.Attribute{
+			"created_at": tfutil.CreatedAtAttribute(),
+			"updated_at": tfutil.UpdatedAtAttribute(),
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "Role set id (`roleset_...`).",
@@ -108,6 +111,7 @@ func (r *roleSetResource) Configure(_ context.Context, req resource.ConfigureReq
 
 func flatten(s *clerkapi.RoleSet, m *resourceModel) {
 	m.ID = types.StringValue(s.ID)
+	m.Timestamps = tfutil.NewTimestamps(s.CreatedAt, s.UpdatedAt)
 	m.Name = types.StringValue(s.Name)
 	m.Key = types.StringValue(s.Key)
 	m.Description = tfutil.NullIfEmpty(s.Description)

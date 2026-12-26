@@ -31,6 +31,7 @@ type blocklistModel struct {
 	ID             types.String `tfsdk:"id"`
 	Identifier     types.String `tfsdk:"identifier"`
 	IdentifierType types.String `tfsdk:"identifier_type"`
+	tfutil.Timestamps
 }
 
 func NewBlocklistResource() resource.Resource { return &blocklistResource{} }
@@ -43,6 +44,8 @@ func (r *blocklistResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 	resp.Schema = schema.Schema{
 		Description: "An entry in the sign-up blocklist. Identifiers on this list cannot sign up.",
 		Attributes: map[string]schema.Attribute{
+			"created_at": tfutil.CreatedAtAttribute(),
+			"updated_at": tfutil.UpdatedAtAttribute(),
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "Blocklist identifier id.",
@@ -91,6 +94,7 @@ func (r *blocklistResource) Create(ctx context.Context, req resource.CreateReque
 		return
 	}
 	plan.ID = types.StringValue(created.ID)
+	plan.Timestamps = tfutil.NewTimestamps(created.CreatedAt, created.UpdatedAt)
 	plan.Identifier = types.StringValue(created.Identifier)
 	plan.IdentifierType = types.StringValue(created.IdentifierType)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
@@ -111,6 +115,7 @@ func (r *blocklistResource) Read(ctx context.Context, req resource.ReadRequest, 
 		if entry.ID == state.ID.ValueString() {
 			state.Identifier = types.StringValue(entry.Identifier)
 			state.IdentifierType = types.StringValue(entry.IdentifierType)
+			state.Timestamps = tfutil.NewTimestamps(entry.CreatedAt, entry.UpdatedAt)
 			resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 			return
 		}

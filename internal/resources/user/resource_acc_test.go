@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -70,24 +71,34 @@ func TestAccUser_basic(t *testing.T) {
   delete_self_enabled         = false
   create_organization_enabled = false
   create_organizations_limit  = 3
-  bypass_client_trust         = true`, name)),
+  bypass_client_trust         = true
+  created_at                  = "2012-10-20T09:15:20+02:00"
+  legal_accepted_at           = "2014-10-20T07:15:20.902Z"`, name)),
 				ConfigPlanChecks: emptyPlan,
 				Check: resource.ComposeAggregateTestCheckFunc(
+					checkTimes(1350717320000, 1413789320902),
+					resource.TestCheckResourceAttrSet(address, "primary_email_address_id"),
+					resource.TestCheckResourceAttrSet(address, "primary_phone_number_id"),
+					resource.TestCheckResourceAttr(address, "banned", "false"),
+					resource.TestCheckResourceAttr(address, "locked", "false"),
 					resource.TestCheckResourceAttr(address, "email_addresses.#", "2"),
 					checkPrimaryEmail(name+"-b+clerk_test@example.com"),
 				),
 			},
 			{
-				ResourceName:            address,
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"skip_legal_checks", "skip_restriction_checks"},
+				ResourceName:      address,
+				ImportState:       true,
+				ImportStateVerify: true,
+				// created_at has a different time zone in the config.
+				ImportStateVerifyIgnore: []string{"skip_legal_checks", "skip_restriction_checks", "created_at"},
 			},
 			{
 				// Drop each optional attribute: each one reverts on the server.
+				// Clerk cannot clear the two times, so the user keeps them.
 				Config:           userConfig(name, contacts),
 				ConfigPlanChecks: emptyPlan,
 				Check: resource.ComposeAggregateTestCheckFunc(
+					checkTimes(1350717320000, 1413789320902),
 					resource.TestCheckResourceAttr(address, "email_addresses.#", "1"),
 					resource.TestCheckNoResourceAttr(address, "first_name"),
 					checkPrimaryEmail(name+"+clerk_test@example.com"),
@@ -126,6 +137,17 @@ func TestAccUser_password(t *testing.T) {
 				Config:           userConfig(name, contacts+fmt.Sprintf("  password_wo = %q\n  password_wo_version = 2", password+"b")),
 				ConfigPlanChecks: emptyPlan,
 				Check:            checkPassword(password + "b"),
+			},
+			{
+				// Clerk rejects this password without skip_password_checks.
+				Config:      userConfig(name, contacts+"  password_wo = \"password\"\n  password_wo_version = 3"),
+				ExpectError: regexp.MustCompile("form_password"),
+			},
+			{
+				Config: userConfig(name, contacts+"  password_wo = \"password\"\n  password_wo_version = 3\n"+
+					"  skip_password_checks = true"),
+				ConfigPlanChecks: emptyPlan,
+				Check:            checkPassword("password"),
 			},
 			{
 				// Clerk needs a password for an app review account.
@@ -170,6 +192,20 @@ func checkPrimaryEmail(want string) resource.TestCheckFunc {
 			}
 		}
 		return fmt.Errorf("user has no primary email address, want %s", want)
+	}
+}
+
+func checkTimes(createdAt, legalAcceptedAt int64) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		u, err := liveUser(s)
+		if err != nil {
+			return err
+		}
+		if u.CreatedAt != createdAt || u.LegalAcceptedAt == nil || *u.LegalAcceptedAt != legalAcceptedAt {
+			return fmt.Errorf("user holds created_at %d and legal_accepted_at %v, want %d and %d",
+				u.CreatedAt, u.LegalAcceptedAt, createdAt, legalAcceptedAt)
+		}
+		return nil
 	}
 }
 

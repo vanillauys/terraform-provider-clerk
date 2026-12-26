@@ -42,6 +42,7 @@ type resourceModel struct {
 	GroupRoleMappings       []mappingModel `tfsdk:"group_role_mappings"`
 	EndpointURL             types.String   `tfsdk:"endpoint_url"`
 	APIKey                  types.String   `tfsdk:"api_key"`
+	tfutil.Timestamps
 }
 
 type mappingModel struct {
@@ -61,6 +62,8 @@ func (r *directoryResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 		Description: "Directory sync (SCIM) for an enterprise connection: the identity provider creates, updates, and " +
 			"removes the users.",
 		Attributes: map[string]schema.Attribute{
+			"created_at": tfutil.CreatedAtAttribute(),
+			"updated_at": tfutil.UpdatedAtAttribute(),
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "Directory id.",
@@ -164,6 +167,7 @@ func (r *directoryResource) Configure(_ context.Context, req resource.ConfigureR
 // set it: only the create response has it.
 func flatten(ctx context.Context, d *clerkapi.Directory, m *resourceModel, diags *diag.Diagnostics) {
 	m.ID = types.StringValue(d.ID)
+	m.Timestamps = tfutil.NewTimestamps(d.CreatedAt, d.UpdatedAt)
 	m.Name = types.StringValue(d.Name)
 	m.EnterpriseConnectionID = types.StringPointerValue(d.EnterpriseConnectionID)
 	m.ProviderKey = types.StringValue(d.Provider)

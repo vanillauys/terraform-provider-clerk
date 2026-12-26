@@ -25,6 +25,8 @@ type EnterpriseConnection struct {
 	CustomAttributes                 []CustomAttribute `json:"custom_attributes"`
 	SAML                             *EnterpriseSAML   `json:"saml_connection"`
 	OIDC                             *EnterpriseOIDC   `json:"oauth_config"`
+	CreatedAt                        int64             `json:"created_at"`
+	UpdatedAt                        int64             `json:"updated_at"`
 }
 
 // CustomAttribute maps one IdP attribute to the metadata of the user.
@@ -105,6 +107,8 @@ type Directory struct {
 	Paused                  bool              `json:"paused"`
 	GroupRoleMappingEnabled bool              `json:"group_role_mapping_enabled"`
 	AttributeMapping        map[string]string `json:"attribute_mapping"`
+	CreatedAt               int64             `json:"created_at"`
+	UpdatedAt               int64             `json:"updated_at"`
 	// APIKey is in the create response only.
 	APIKey *string `json:"api_key"`
 }
@@ -164,42 +168,37 @@ func (c *Client) ReplaceGroupRoleMappings(ctx context.Context, directoryID strin
 	return err
 }
 
+// SSOBypassUser is one object of /sso_bypass_allowlist_users.
+type SSOBypassUser struct {
+	clerk.APIResource
+	UserID    string `json:"user_id"`
+	CreatedAt int64  `json:"created_at"`
+	UpdatedAt int64  `json:"updated_at"`
+}
+
 // ssoBypassUsers is the response of GET /sso_bypass_allowlist_users: a plain
 // JSON array.
 type ssoBypassUsers struct {
 	clerk.APIResource
-	userIDs []string
+	users []SSOBypassUser
 }
 
-func (l *ssoBypassUsers) UnmarshalJSON(b []byte) error {
-	var users []struct {
-		UserID string `json:"user_id"`
-	}
-	if err := json.Unmarshal(b, &users); err != nil {
-		return err
-	}
-	for _, u := range users {
-		l.userIDs = append(l.userIDs, u.UserID)
-	}
-	return nil
-}
+func (l *ssoBypassUsers) UnmarshalJSON(b []byte) error { return json.Unmarshal(b, &l.users) }
 
 const ssoBypassPath = "/sso_bypass_allowlist_users"
 
 // AddSSOBypassUser calls POST /sso_bypass_allowlist_users.
-func (c *Client) AddSSOBypassUser(ctx context.Context, userID string) error {
-	_, err := call[clerk.APIResource](ctx, c.backend, http.MethodPost, ssoBypassPath, Body{"user_id": userID})
-	return err
+func (c *Client) AddSSOBypassUser(ctx context.Context, userID string) (*SSOBypassUser, error) {
+	return call[SSOBypassUser](ctx, c.backend, http.MethodPost, ssoBypassPath, Body{"user_id": userID})
 }
 
-// ListSSOBypassUsers calls GET /sso_bypass_allowlist_users and returns the
-// user ids.
-func (c *Client) ListSSOBypassUsers(ctx context.Context) ([]string, error) {
+// ListSSOBypassUsers calls GET /sso_bypass_allowlist_users.
+func (c *Client) ListSSOBypassUsers(ctx context.Context) ([]SSOBypassUser, error) {
 	list, err := call[ssoBypassUsers](ctx, c.backend, http.MethodGet, ssoBypassPath, nil)
 	if err != nil {
 		return nil, err
 	}
-	return list.userIDs, nil
+	return list.users, nil
 }
 
 // RemoveSSOBypassUser calls DELETE /sso_bypass_allowlist_users/{user_id}.

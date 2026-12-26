@@ -36,7 +36,10 @@ resource "clerk_organization_domain" "acme" {
 
 ### Read-Only
 
+- `affiliation_email_address` (String) Affiliation email address of the domain, if Clerk has one.
+- `created_at` (String) Time of the creation, in RFC 3339 format.
 - `id` (String) Organization domain id (`orgdmn_...`).
+- `updated_at` (String) Time of the last change, in RFC 3339 format.
 - `verification_status` (String) Verification status that Clerk reports, for example `verified` or `unverified`.
 
 ## Import

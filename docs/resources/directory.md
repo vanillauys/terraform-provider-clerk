@@ -50,8 +50,10 @@ output "scim_token" {
 ### Read-Only
 
 - `api_key` (String, Sensitive) SCIM token, for the identity provider. Clerk returns it once, on create, so it is null after an import. Replace the resource to get a new one.
+- `created_at` (String) Time of the creation, in RFC 3339 format.
 - `endpoint_url` (String) SCIM base URL, for the identity provider.
 - `id` (String) Directory id.
+- `updated_at` (String) Time of the last change, in RFC 3339 format.
 
 <a id="nestedatt--group_role_mappings"></a>
 ### Nested Schema for `group_role_mappings`

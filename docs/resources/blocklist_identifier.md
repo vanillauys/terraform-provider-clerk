@@ -27,8 +27,10 @@ resource "clerk_blocklist_identifier" "spam_domain" {
 
 ### Read-Only
 
+- `created_at` (String) Time of the creation, in RFC 3339 format.
 - `id` (String) Blocklist identifier id.
 - `identifier_type` (String) Type that Clerk detected: `email_address`, `phone_number`, or `web3_wallet`.
+- `updated_at` (String) Time of the last change, in RFC 3339 format.
 
 ## Import
 

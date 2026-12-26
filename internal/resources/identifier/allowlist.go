@@ -38,6 +38,7 @@ type allowlistModel struct {
 	Identifier     types.String `tfsdk:"identifier"`
 	IdentifierType types.String `tfsdk:"identifier_type"`
 	Notify         types.Bool   `tfsdk:"notify"`
+	tfutil.Timestamps
 }
 
 func NewAllowlistResource() resource.Resource { return &allowlistResource{} }
@@ -51,6 +52,8 @@ func (r *allowlistResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 		Description: "An entry in the sign-up allowlist. When the allowlist restriction is on, " +
 			"only identifiers on this list can sign up.",
 		Attributes: map[string]schema.Attribute{
+			"created_at": tfutil.CreatedAtAttribute(),
+			"updated_at": tfutil.UpdatedAtAttribute(),
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "Allowlist identifier id.",
@@ -110,6 +113,7 @@ func (r *allowlistResource) Create(ctx context.Context, req resource.CreateReque
 		return
 	}
 	plan.ID = types.StringValue(created.ID)
+	plan.Timestamps = tfutil.NewTimestamps(created.CreatedAt, created.UpdatedAt)
 	plan.Identifier = types.StringValue(created.Identifier)
 	plan.IdentifierType = types.StringValue(created.IdentifierType)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
@@ -130,6 +134,7 @@ func (r *allowlistResource) Read(ctx context.Context, req resource.ReadRequest, 
 		if entry.ID == state.ID.ValueString() {
 			state.Identifier = types.StringValue(entry.Identifier)
 			state.IdentifierType = types.StringValue(entry.IdentifierType)
+			state.Timestamps = tfutil.NewTimestamps(entry.CreatedAt, entry.UpdatedAt)
 			resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 			return
 		}

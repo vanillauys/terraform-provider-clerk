@@ -166,6 +166,8 @@ type RoleSet struct {
 	Roles       []RoleKey `json:"roles"`
 	DefaultRole *RoleKey  `json:"default_role"`
 	CreatorRole *RoleKey  `json:"creator_role"`
+	CreatedAt   int64     `json:"created_at"`
+	UpdatedAt   int64     `json:"updated_at"`
 }
 
 func roleSetPath(id string) string { return "/role_sets/" + url.PathEscape(id) }
