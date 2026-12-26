@@ -46,10 +46,13 @@ output "backend_api_key" {
 
 ### Read-Only
 
+- `created_at` (String) Time of the creation, in RFC 3339 format.
 - `expiration` (Number) Expiration as a unix timestamp. Null for a key without an expiration.
 - `id` (String) API key id.
+- `last_used_at` (String) Time of the last use, in RFC 3339 format. It is null when nobody used the key.
 - `secret` (String, Sensitive) The key secret (`ak_...`). Store it in a secret manager, not in plain state files that others can read.
 - `type` (String) Key type, normally `api_key`.
+- `updated_at` (String) Time of the last change, in RFC 3339 format.
 
 ## Import
 

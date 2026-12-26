@@ -39,6 +39,8 @@ type resourceModel struct {
 	FrontendAPIURL    types.String `tfsdk:"frontend_api_url"`
 	AccountsPortalURL types.String `tfsdk:"accounts_portal_url"`
 	CNAMETargets      types.List   `tfsdk:"cname_targets"`
+	IsProviderDomain  types.Bool   `tfsdk:"is_provider_domain"`
+	IsSatellite       types.Bool   `tfsdk:"is_satellite"`
 }
 
 var targetTypes = map[string]attr.Type{
@@ -100,6 +102,14 @@ func (r *domainResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				Computed:    true,
 				Description: "URL of the account portal on the domain.",
 			},
+			"is_provider_domain": schema.BoolAttribute{
+				Computed:    true,
+				Description: "`true` when a hosting provider owns the domain, for example `example.vercel.app`.",
+			},
+			"is_satellite": schema.BoolAttribute{
+				Computed:    true,
+				Description: "`true` for a satellite domain.",
+			},
 			"cname_targets": schema.ListNestedAttribute{
 				Computed:    true,
 				Description: "CNAME records that Clerk needs. Create them with the provider of your DNS zone.",
@@ -144,6 +154,8 @@ func flatten(d *clerkapi.ApplicationDomain, m *resourceModel) {
 	}
 	m.FrontendAPIURL = types.StringValue(d.FrontendAPIURL)
 	m.AccountsPortalURL = tfutil.NullIfEmpty(d.AccountsPortalURL)
+	m.IsProviderDomain = types.BoolValue(d.IsProviderDomain)
+	m.IsSatellite = types.BoolValue(d.IsSatellite)
 	targets := make([]attr.Value, 0, len(d.CNAMETargets))
 	for _, t := range d.CNAMETargets {
 		targets = append(targets, types.ObjectValueMust(targetTypes, map[string]attr.Value{

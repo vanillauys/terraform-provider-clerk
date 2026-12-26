@@ -71,7 +71,9 @@ resource "clerk_enterprise_connection" "partner" {
 
 ### Read-Only
 
+- `created_at` (String) Time of the creation, in RFC 3339 format.
 - `id` (String) Enterprise connection id (`entc_...`).
+- `updated_at` (String) Time of the last change, in RFC 3339 format.
 
 <a id="nestedatt--custom_attributes"></a>
 ### Nested Schema for `custom_attributes`

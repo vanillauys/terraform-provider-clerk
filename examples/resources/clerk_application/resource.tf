@@ -11,6 +11,8 @@ resource "clerk_application" "shop" {
   name              = "Shop"
   environment_types = ["development", "production"]
   domain            = "shop.example.com"
+  logo              = filebase64("${path.module}/logo.png")
+  favicon           = filebase64("${path.module}/favicon.png")
 
   # A destroy deletes the application and all its users.
   lifecycle {

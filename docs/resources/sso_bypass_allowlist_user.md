@@ -27,7 +27,9 @@ resource "clerk_sso_bypass_allowlist_user" "admin" {
 
 ### Read-Only
 
+- `created_at` (String) Time of the creation, in RFC 3339 format.
 - `id` (String) Same value as `user_id`.
+- `updated_at` (String) Time of the last change, in RFC 3339 format.
 
 ## Import
 

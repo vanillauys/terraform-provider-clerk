@@ -51,6 +51,8 @@ type resourceModel struct {
 	Type                   types.String         `tfsdk:"type"`
 	Secret                 types.String         `tfsdk:"secret"`
 	CreatedBy              types.String         `tfsdk:"created_by"`
+	LastUsedAt             types.String         `tfsdk:"last_used_at"`
+	tfutil.Timestamps
 }
 
 func NewResource() resource.Resource { return &apiKeyResource{} }
@@ -65,6 +67,12 @@ func (r *apiKeyResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			"A key that Clerk marks revoked or expired leaves state on the next refresh, " +
 			"and the next apply creates a replacement.",
 		Attributes: map[string]schema.Attribute{
+			"created_at": tfutil.CreatedAtAttribute(),
+			"updated_at": tfutil.UpdatedAtAttribute(),
+			"last_used_at": schema.StringAttribute{
+				Computed:    true,
+				Description: "Time of the last use, in RFC 3339 format. It is null when nobody used the key.",
+			},
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "API key id.",
@@ -150,6 +158,7 @@ func (r *apiKeyResource) Configure(_ context.Context, req resource.ConfigureRequ
 // seconds_until_expiration: the callers own those.
 func flatten(ctx context.Context, k *clerk.APIKey, m *resourceModel, diags *diag.Diagnostics) {
 	m.ID = types.StringValue(k.ID)
+	m.Timestamps = tfutil.NewTimestamps(k.CreatedAt, k.UpdatedAt)
 	m.Name = types.StringValue(k.Name)
 	m.Subject = types.StringValue(k.Subject)
 	m.Description = tfutil.NullIfEmpty(k.Description)
@@ -165,6 +174,7 @@ func flatten(ctx context.Context, k *clerk.APIKey, m *resourceModel, diags *diag
 	m.Expiration = types.Int64PointerValue(k.Expiration)
 	m.Type = types.StringValue(k.Type)
 	m.CreatedBy = tfutil.NullIfEmpty(k.CreatedBy)
+	m.LastUsedAt = tfutil.KeepTimestamp(m.LastUsedAt, k.LastUsedAt)
 }
 
 func (r *apiKeyResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {

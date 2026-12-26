@@ -3,9 +3,12 @@ package application_test
 import (
 	"encoding/json"
 	"fmt"
+	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path"
 	"regexp"
 	"strings"
 	"sync"
@@ -30,13 +33,15 @@ type platform struct {
 	app    map[string]any
 	domain map[string]any
 	config map[string]any
+	images map[string]string
 }
 
 func (p *platform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	body := map[string]any{}
-	if r.Method == http.MethodPost || r.Method == http.MethodPatch {
+	isImage := strings.HasSuffix(r.URL.Path, "/logo") || strings.HasSuffix(r.URL.Path, "/favicon")
+	if !isImage && (r.Method == http.MethodPost || r.Method == http.MethodPatch) {
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
@@ -81,6 +86,22 @@ func (p *platform) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reply(map[string]any{"application_id": "app_mock", "name": p.app["name"], "instances": instances})
 	case "PATCH /platform/applications/app_mock":
 		p.app["name"] = body["name"]
+		reply(p.app)
+	case "POST /platform/applications/app_mock/logo", "POST /platform/applications/app_mock/favicon":
+		file, _, err := r.FormFile("file")
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		image, err := io.ReadAll(file)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		p.images[path.Base(r.URL.Path)] = string(image)
+		reply(p.app)
+	case "DELETE /platform/applications/app_mock/logo", "DELETE /platform/applications/app_mock/favicon":
+		delete(p.images, path.Base(r.URL.Path))
 		reply(p.app)
 	case "DELETE /platform/applications/app_mock":
 		p.app = nil
@@ -130,7 +151,7 @@ func merge(into, patch map[string]any) {
 }
 
 func TestAccPlatform_mock(t *testing.T) {
-	mock := &platform{config: map[string]any{
+	mock := &platform{images: map[string]string{}, config: map[string]any{
 		"auth_email": map[string]any{"used_for_sign_in": false, "verify_at_sign_up": true},
 		"other":      "keep",
 	}}
@@ -181,6 +202,18 @@ resource "clerk_instance_config" "test" {
 			return err
 		}
 	}
+	checkImages := func(want map[string]string) resource.TestCheckFunc {
+		return func(*terraform.State) error {
+			mock.mu.Lock()
+			defer mock.mu.Unlock()
+			if !maps.Equal(mock.images, want) {
+				return fmt.Errorf("application holds the images %q, want %q", mock.images, want)
+			}
+			return nil
+		}
+	}
+	const images = `logo    = base64encode("logo a")
+  favicon = base64encode("favicon a")`
 	const app, domain, settings = "clerk_application.test", "clerk_application_domain.test", "clerk_instance_config.test"
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: acctest.ProviderFactories(),
@@ -192,9 +225,16 @@ resource "clerk_instance_config" "test" {
 		},
 		Steps: []resource.TestStep{
 			{
-				Config:           config("a", "", `{ auth_email = { used_for_sign_in = true }, session = { lifetime = 60 } }`),
+				Config:      config("a", `logo = "logo.png"`, `{}`),
+				ExpectError: regexp.MustCompile("Invalid image"),
+			},
+			{
+				Config:           config("a", images, `{ auth_email = { used_for_sign_in = true }, session = { lifetime = 60 } }`),
 				ConfigPlanChecks: emptyPlan,
 				Check: resource.ComposeAggregateTestCheckFunc(
+					checkImages(map[string]string{"logo": "logo a", "favicon": "favicon a"}),
+					resource.TestCheckResourceAttr(domain, "is_provider_domain", "true"),
+					resource.TestCheckResourceAttr(domain, "is_satellite", "false"),
 					resource.TestCheckResourceAttr(app, "instances.%", "2"),
 					resource.TestCheckResourceAttr(app, "instances.production.secret_key", "sk_production"),
 					resource.TestCheckResourceAttr("data.clerk_application.test", "instances.development.secret_key", "sk_development"),
@@ -207,7 +247,7 @@ resource "clerk_instance_config" "test" {
 				ResourceName:            app,
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"environment_types", "domain"},
+				ImportStateVerifyIgnore: []string{"environment_types", "domain", "logo", "favicon"},
 			},
 			{
 				ResourceName:      domain,
@@ -218,13 +258,14 @@ resource "clerk_instance_config" "test" {
 			{
 				// The rename keeps the instances. A key that leaves the config
 				// is cleared, and a key that was never in it stays.
-				Config: config("b", "", `{ auth_email = { used_for_sign_in = true } }`),
+				Config: config("b", `logo = base64encode("logo b")`, `{ auth_email = { used_for_sign_in = true } }`),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply:             []plancheck.PlanCheck{plancheck.ExpectResourceAction(app, plancheck.ResourceActionUpdate)},
 					PostApplyPostRefresh: emptyPlan.PostApplyPostRefresh,
 				},
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(app, "name", "b"),
+					checkImages(map[string]string{"logo": "logo b"}),
 					resource.TestCheckResourceAttr(app, "instances.production.secret_key", "sk_production"),
 					checkConfig(`{"auth_email":{"used_for_sign_in":true,"verify_at_sign_up":true},"other":"keep"}`),
 				),
@@ -257,7 +298,10 @@ resource "clerk_instance_config" "test" {
 				Config: strings.Replace(config("b", "", `{ auth_email = { used_for_sign_in = true } }`),
 					`["development", "production"]`, `["production"]`, 1),
 				ConfigPlanChecks: emptyPlan,
-				Check:            resource.TestCheckResourceAttr(app, "instances.%", "1"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(app, "instances.%", "1"),
+					checkImages(map[string]string{}),
+				),
 			},
 		},
 	})

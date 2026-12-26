@@ -47,6 +47,7 @@ type resourceModel struct {
 	CustomAttributes                 []customAttributeModel `tfsdk:"custom_attributes"`
 	SAML                             *samlModel             `tfsdk:"saml"`
 	OIDC                             *oidcModel             `tfsdk:"oidc"`
+	tfutil.Timestamps
 }
 
 type customAttributeModel struct {
@@ -138,7 +139,9 @@ func (r *connectionResource) Schema(_ context.Context, _ resource.SchemaRequest,
 		Description: "An enterprise SSO connection, through SAML or OIDC. Set the `saml` or the `oidc` block that " +
 			"matches `provider_key`.",
 		Attributes: map[string]schema.Attribute{
-			"id": fixedAttr("Enterprise connection id (`entc_...`)."),
+			"created_at": tfutil.CreatedAtAttribute(),
+			"updated_at": tfutil.UpdatedAtAttribute(),
+			"id":         fixedAttr("Enterprise connection id (`entc_...`)."),
 			"name": schema.StringAttribute{
 				Required:    true,
 				Description: "Display name.",
@@ -306,6 +309,7 @@ func providerKey(provider string) string {
 func (r *connectionResource) flatten(ctx context.Context, c *clerkapi.EnterpriseConnection, m *resourceModel, diags *diag.Diagnostics) {
 	imported := m.Name.IsNull()
 	m.ID = types.StringValue(c.ID)
+	m.Timestamps = tfutil.NewTimestamps(c.CreatedAt, c.UpdatedAt)
 	m.Name = types.StringValue(c.Name)
 	m.ProviderKey = types.StringValue(providerKey(c.Provider))
 	m.Domains = tfutil.StringSet(c.Domains)

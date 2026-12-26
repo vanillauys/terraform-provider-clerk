@@ -36,8 +36,10 @@ resource "clerk_organization_membership" "wihan" {
 
 ### Read-Only
 
+- `created_at` (String) Time of the creation, in RFC 3339 format.
 - `id` (String) Membership id (`orgmem_...`).
 - `role_name` (String) Display name of the role.
+- `updated_at` (String) Time of the last change, in RFC 3339 format.
 
 ## Import
 

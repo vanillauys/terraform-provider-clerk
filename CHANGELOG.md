@@ -6,6 +6,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `created_at` and `updated_at` on `clerk_allowlist_identifier`,
+  `clerk_api_key`, `clerk_blocklist_identifier`, `clerk_directory`,
+  `clerk_enterprise_connection`, `clerk_jwt_template`, `clerk_machine`,
+  `clerk_oauth_application`, `clerk_organization`,
+  `clerk_organization_domain`, `clerk_organization_membership`,
+  `clerk_organization_permission`, `clerk_organization_role`,
+  `clerk_redirect_url`, `clerk_role_set`, `clerk_saml_connection`,
+  `clerk_sso_bypass_allowlist_user`, and `clerk_user`.
+- `clerk_user`: the fields to import a user from another system. These are
+  `created_at`, `legal_accepted_at`, `web3_wallets`, `skip_password_checks`,
+  `totp_secret_wo`, and `backup_codes_wo`. The two secrets are write-only.
+  The user also shows `totp_enabled`, `backup_code_enabled`, `banned`,
+  `locked`, `primary_email_address_id`, and `primary_phone_number_id`.
+- `clerk_application`: `logo` and `favicon`.
+- `clerk_saml_connection`: `attribute_mapping`, `idp_metadata`,
+  `disable_additional_identifications`, and `user_count`.
+- `clerk_api_key`: `last_used_at`.
+- `clerk_organization_domain`: `affiliation_email_address`.
+- `clerk_domain`: `accounts_portal_url`.
+- `clerk_application_domain`: `is_provider_domain` and `is_satellite`.
+
 ### Changed
 
 - The Platform API resources are experimental: `clerk_application`,

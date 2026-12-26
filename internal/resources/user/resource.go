@@ -28,6 +28,7 @@ var (
 	_ resource.Resource                = (*userResource)(nil)
 	_ resource.ResourceWithConfigure   = (*userResource)(nil)
 	_ resource.ResourceWithImportState = (*userResource)(nil)
+	_ resource.ResourceWithModifyPlan  = (*userResource)(nil)
 )
 
 type userResource struct {
@@ -59,6 +60,20 @@ type resourceModel struct {
 	AppReviewAccount          types.Bool           `tfsdk:"app_review_account"`
 	SkipLegalChecks           types.Bool           `tfsdk:"skip_legal_checks"`
 	SkipRestrictionChecks     types.Bool           `tfsdk:"skip_restriction_checks"`
+	SkipPasswordChecks        types.Bool           `tfsdk:"skip_password_checks"`
+	Web3Wallets               types.List           `tfsdk:"web3_wallets"`
+	TOTPSecretWO              types.String         `tfsdk:"totp_secret_wo"`
+	TOTPSecretWOVersion       types.Int64          `tfsdk:"totp_secret_wo_version"`
+	TOTPEnabled               types.Bool           `tfsdk:"totp_enabled"`
+	BackupCodesWO             types.List           `tfsdk:"backup_codes_wo"`
+	BackupCodesWOVersion      types.Int64          `tfsdk:"backup_codes_wo_version"`
+	BackupCodeEnabled         types.Bool           `tfsdk:"backup_code_enabled"`
+	LegalAcceptedAt           types.String         `tfsdk:"legal_accepted_at"`
+	Banned                    types.Bool           `tfsdk:"banned"`
+	Locked                    types.Bool           `tfsdk:"locked"`
+	PrimaryEmailAddressID     types.String         `tfsdk:"primary_email_address_id"`
+	PrimaryPhoneNumberID      types.String         `tfsdk:"primary_phone_number_id"`
+	tfutil.Timestamps
 }
 
 // NewResource returns the clerk_user resource.
@@ -108,6 +123,34 @@ func keptAttr(description string) schema.Attribute {
 		PlanModifiers: []planmodifier.String{
 			stringplanmodifier.UseStateForUnknown(),
 		},
+	}
+}
+
+func timeAttr(description string) schema.Attribute {
+	return schema.StringAttribute{
+		Optional: true,
+		Computed: true,
+		Description: description + " In RFC 3339 format, for example `2012-10-20T07:15:20.902Z`. Set it when you " +
+			"import a user from another system. If you remove it, the user keeps the current value.",
+		PlanModifiers: []planmodifier.String{
+			stringplanmodifier.UseNonNullStateForUnknown(),
+		},
+	}
+}
+
+func computedAttr(description string) schema.Attribute {
+	return schema.StringAttribute{Computed: true, Description: description}
+}
+
+func computedBoolAttr(description string) schema.Attribute {
+	return schema.BoolAttribute{Computed: true, Description: description}
+}
+
+func versionAttr(secret, noun string) schema.Attribute {
+	return schema.Int64Attribute{
+		Optional: true,
+		Description: fmt.Sprintf("Version of `%s`. Change it to send the value again. If you remove it, the provider "+
+			"removes the %s of the user.", secret, noun),
 	}
 }
 
@@ -177,6 +220,49 @@ func (r *userResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 			"bypass_client_trust": boolAttr(false, "Skip the device trust checks at sign-in."),
 			"app_review_account": boolAttr(false, "Let the user sign in with a password in a native app when password "+
 				"sign-in is off. Use it for the account of an app store review. The user must have a password."),
+			"web3_wallets": schema.ListAttribute{
+				Optional:    true,
+				Computed:    true,
+				ElementType: types.StringType,
+				Description: "Addresses of the web3 wallets of the user. The first one is the primary one. Clerk adds a " +
+					"wallet only on create, so the provider rejects a later addition. If you remove the attribute, " +
+					"the user keeps the current values. The instance must have a web3 sign-in method.",
+				PlanModifiers: []planmodifier.List{
+					listplanmodifier.UseNonNullStateForUnknown(),
+				},
+			},
+			"skip_password_checks": schema.BoolAttribute{
+				Optional: true,
+				Description: "Accept a `password_wo` that does not agree with the password rules of the instance. The " +
+					"provider sends it only together with the password, so a later change has no effect.",
+			},
+			"totp_secret_wo": schema.StringAttribute{
+				Optional:  true,
+				Sensitive: true,
+				WriteOnly: true,
+				Description: "Secret of the authenticator app (TOTP), from another system. Terraform does not write it to " +
+					"the plan or the state, so it needs Terraform 1.11 or later. The provider sends it on create, and " +
+					"when `totp_secret_wo_version` changes. The instance must have the authenticator app factor.",
+			},
+			"totp_secret_wo_version": versionAttr("totp_secret_wo", "authenticator app"),
+			"totp_enabled":           computedBoolAttr("`true` when the user has an authenticator app."),
+			"backup_codes_wo": schema.ListAttribute{
+				Optional:    true,
+				Sensitive:   true,
+				WriteOnly:   true,
+				ElementType: types.StringType,
+				Description: "Backup codes, as plain text or as bcrypt digests. It works like `totp_secret_wo`. The " +
+					"instance must have the backup code factor.",
+			},
+			"backup_codes_wo_version":  versionAttr("backup_codes_wo", "backup codes"),
+			"backup_code_enabled":      computedBoolAttr("`true` when the user has backup codes."),
+			"created_at":               timeAttr("Time of the sign-up."),
+			"updated_at":               tfutil.UpdatedAtAttribute(),
+			"legal_accepted_at":        timeAttr("Time when the user accepted the legal requirements."),
+			"banned":                   computedBoolAttr("`true` when the user is banned."),
+			"locked":                   computedBoolAttr("`true` when the user is locked after too many failed sign-ins."),
+			"primary_email_address_id": computedAttr("Id of the primary email address (`idn_...`)."),
+			"primary_phone_number_id":  computedAttr("Id of the primary phone number (`idn_...`)."),
 			"skip_legal_checks": schema.BoolAttribute{
 				Optional: true,
 				Description: "Create the user without the legal consent that the instance requires. Clerk uses it only on " +
@@ -220,10 +306,23 @@ func contacts(u *clerkapi.User, kind clerkapi.ContactKind) []contact {
 			out = append(out, contact{id: p.ID, value: p.PhoneNumber})
 		}
 	}
-	slices.SortStableFunc(out, func(a, b contact) int {
+	return primaryFirst(out, primary)
+}
+
+// wallets is contacts for the web3 wallets.
+func wallets(u *clerkapi.User) []contact {
+	var out []contact
+	for _, w := range u.Web3Wallets {
+		out = append(out, contact{id: w.ID, value: w.Web3Wallet})
+	}
+	return primaryFirst(out, u.PrimaryWeb3WalletID)
+}
+
+func primaryFirst(contacts []contact, primary *string) []contact {
+	slices.SortStableFunc(contacts, func(a, b contact) int {
 		return rank(a, primary) - rank(b, primary)
 	})
-	return out
+	return contacts
 }
 
 func rank(c contact, primary *string) int {
@@ -282,6 +381,16 @@ func flatten(ctx context.Context, u *clerkapi.User, m *resourceModel, diags *dia
 	m.Locale = tfutil.NullIfEmpty(u.Locale)
 	m.Timezone = tfutil.NullIfEmpty(u.Timezone)
 	m.PasswordEnabled = types.BoolValue(u.PasswordEnabled)
+	m.TOTPEnabled = types.BoolValue(u.TOTPEnabled)
+	m.BackupCodeEnabled = types.BoolValue(u.BackupCodeEnabled)
+	m.Web3Wallets = contactList(ctx, m.Web3Wallets, wallets(u), diags)
+	m.CreatedAt = tfutil.KeepTimestamp(m.CreatedAt, &u.CreatedAt)
+	m.UpdatedAt = tfutil.Timestamp(u.UpdatedAt)
+	m.LegalAcceptedAt = tfutil.KeepTimestamp(m.LegalAcceptedAt, u.LegalAcceptedAt)
+	m.Banned = types.BoolValue(u.Banned)
+	m.Locked = types.BoolValue(u.Locked)
+	m.PrimaryEmailAddressID = tfutil.NullIfEmpty(u.PrimaryEmailAddressID)
+	m.PrimaryPhoneNumberID = tfutil.NullIfEmpty(u.PrimaryPhoneNumberID)
 	m.PublicMetadata = tfutil.MetadataValue(u.PublicMetadata)
 	m.PrivateMetadata = tfutil.MetadataValue(u.PrivateMetadata)
 	// The frontend can change the unsafe metadata, so a null value stays
@@ -325,6 +434,40 @@ func setPassword(body clerkapi.Body, config resourceModel) {
 	tfutil.SetKnown(body, "password", config.PasswordWO)
 	tfutil.SetKnown(body, "password_digest", config.PasswordDigestWO)
 	tfutil.SetKnown(body, "password_hasher", config.PasswordHasher)
+	// Clerk accepts skip_password_checks only together with a password.
+	if tfutil.Known(config.PasswordWO) {
+		tfutil.SetKnown(body, "skip_password_checks", config.SkipPasswordChecks)
+	}
+}
+
+// secretChange compares the versions of a write-only attribute.
+func secretChange(plan, state types.Int64) (send, remove bool) {
+	changed := !plan.Equal(state)
+	return changed && !plan.IsNull(), changed && plan.IsNull()
+}
+
+// ModifyPlan rejects a new web3 wallet. Clerk adds one only when it creates
+// the user, and a replacement would delete the data of the user.
+func (r *userResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+		return
+	}
+	var plan, state types.List
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("web3_wallets"), &plan)...)
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("web3_wallets"), &state)...)
+	if resp.Diagnostics.HasError() || !tfutil.Known(plan) || !tfutil.Known(state) {
+		return
+	}
+	var live []string
+	resp.Diagnostics.Append(state.ElementsAs(ctx, &live, false)...)
+	for _, wallet := range plan.Elements() {
+		if tfutil.Known(wallet) && position(live, wallet.(types.String).ValueString()) == len(live) {
+			resp.Diagnostics.AddAttributeError(path.Root("web3_wallets"), "New web3 wallet",
+				fmt.Sprintf("Clerk adds a web3 wallet only when it creates the user, so the provider cannot add %s. A "+
+					"replacement deletes the user and all their data; if you want that, run terraform apply with "+
+					"-replace.", wallet))
+		}
+	}
 }
 
 func (r *userResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -342,6 +485,11 @@ func (r *userResource) Create(ctx context.Context, req resource.CreateRequest, r
 	tfutil.SetKnown(body, "unsafe_metadata", plan.UnsafeMetadata)
 	tfutil.SetKnown(body, "skip_legal_checks", plan.SkipLegalChecks)
 	tfutil.SetKnown(body, "skip_restriction_checks", plan.SkipRestrictionChecks)
+	tfutil.SetKnown(body, "web3_wallet", plan.Web3Wallets)
+	tfutil.SetKnown(body, "created_at", plan.CreatedAt)
+	tfutil.SetKnown(body, "legal_accepted_at", plan.LegalAcceptedAt)
+	tfutil.SetKnown(body, "totp_secret", config.TOTPSecretWO)
+	tfutil.SetKnown(body, "backup_codes", config.BackupCodesWO)
 	setPassword(body, config)
 	if config.PasswordWO.IsNull() && config.PasswordDigestWO.IsNull() {
 		body["skip_password_requirement"] = true
@@ -395,10 +543,23 @@ func (r *userResource) Update(ctx context.Context, req resource.UpdateRequest, r
 func (r *userResource) update(ctx context.Context, plan, state, config resourceModel, diags *diag.Diagnostics) *clerkapi.User {
 	id := plan.ID.ValueString()
 	body := profileBody(plan, state)
-	versionChanged := !plan.PasswordWOVersion.Equal(state.PasswordWOVersion)
-	removePassword := versionChanged && plan.PasswordWOVersion.IsNull()
-	if versionChanged && !removePassword {
+	sendPassword, removePassword := secretChange(plan.PasswordWOVersion, state.PasswordWOVersion)
+	if sendPassword {
 		setPassword(body, config)
+	}
+	sendTOTP, removeTOTP := secretChange(plan.TOTPSecretWOVersion, state.TOTPSecretWOVersion)
+	if sendTOTP {
+		tfutil.SetKnown(body, "totp_secret", config.TOTPSecretWO)
+	}
+	sendCodes, removeCodes := secretChange(plan.BackupCodesWOVersion, state.BackupCodesWOVersion)
+	if sendCodes {
+		tfutil.SetKnown(body, "backup_codes", config.BackupCodesWO)
+	}
+	if !plan.CreatedAt.Equal(state.CreatedAt) {
+		tfutil.SetKnown(body, "created_at", plan.CreatedAt)
+	}
+	if !plan.LegalAcceptedAt.Equal(state.LegalAcceptedAt) {
+		tfutil.SetKnown(body, "legal_accepted_at", plan.LegalAcceptedAt)
 	}
 	u, err := r.client.UpdateUser(ctx, id, body)
 	if err != nil {
@@ -411,6 +572,19 @@ func (r *userResource) update(ctx context.Context, plan, state, config resourceM
 			return nil
 		}
 	}
+	if removeTOTP {
+		if err := r.client.DeleteUserTOTP(ctx, id); err != nil {
+			diags.AddError("Removing the authenticator app of the user", err.Error())
+			return nil
+		}
+	}
+	if removeCodes {
+		if err := r.client.DeleteUserBackupCodes(ctx, id); err != nil {
+			diags.AddError("Removing the backup codes of the user", err.Error())
+			return nil
+		}
+	}
+	r.updateWallets(ctx, id, plan.Web3Wallets, wallets(u), diags)
 	r.updateContacts(ctx, clerkapi.EmailAddress, id, plan.EmailAddresses, contacts(u, clerkapi.EmailAddress), diags)
 	r.updateContacts(ctx, clerkapi.PhoneNumber, id, plan.PhoneNumbers, contacts(u, clerkapi.PhoneNumber), diags)
 	if diags.HasError() {
@@ -456,6 +630,33 @@ func (r *userResource) updateContacts(ctx context.Context, kind clerkapi.Contact
 		}
 		if err := r.client.DeleteContact(ctx, kind, c.id); err != nil && !clerkapi.IsNotFound(err) {
 			diags.AddError(fmt.Sprintf("Removing %s from the user", c.value), err.Error())
+			return
+		}
+	}
+}
+
+// updateWallets sets the primary wallet and then removes the old wallets.
+// ModifyPlan rejects a new one.
+func (r *userResource) updateWallets(ctx context.Context, userID string, plan types.List, live []contact, diags *diag.Diagnostics) {
+	if !tfutil.Known(plan) {
+		return
+	}
+	var want []string
+	diags.Append(plan.ElementsAs(ctx, &want, false)...)
+	for i, w := range live {
+		if i > 0 && len(want) > 0 && strings.EqualFold(w.value, want[0]) {
+			if _, err := r.client.UpdateUser(ctx, userID, clerkapi.Body{"primary_web3_wallet_id": w.id}); err != nil {
+				diags.AddError(fmt.Sprintf("Updating %s of the user", w.value), err.Error())
+				return
+			}
+		}
+	}
+	for _, w := range live {
+		if position(want, w.value) < len(want) {
+			continue
+		}
+		if err := r.client.DeleteUserWeb3Wallet(ctx, userID, w.id); err != nil && !clerkapi.IsNotFound(err) {
+			diags.AddError(fmt.Sprintf("Removing %s from the user", w.value), err.Error())
 			return
 		}
 	}

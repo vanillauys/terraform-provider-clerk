@@ -47,6 +47,7 @@ type resourceModel struct {
 	TokenFetchURL                   types.String `tfsdk:"token_fetch_url"`
 	UserInfoURL                     types.String `tfsdk:"user_info_url"`
 	DiscoveryURL                    types.String `tfsdk:"discovery_url"`
+	tfutil.Timestamps
 }
 
 func NewResource() resource.Resource { return &oauthAppResource{} }
@@ -60,6 +61,8 @@ func (r *oauthAppResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 		Description: "An OAuth application: the instance acts as an OAuth identity provider " +
 			"for another application.",
 		Attributes: map[string]schema.Attribute{
+			"created_at": tfutil.CreatedAtAttribute(),
+			"updated_at": tfutil.UpdatedAtAttribute(),
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "OAuth application id.",
@@ -182,6 +185,7 @@ func flatten(a *clerkapi.OAuthApplication, m *resourceModel) {
 	}
 	m.RedirectURIs = tfutil.StringSet(a.RedirectURIs)
 	m.ID = types.StringValue(a.ID)
+	m.Timestamps = tfutil.NewTimestamps(a.CreatedAt, a.UpdatedAt)
 	m.Name = types.StringValue(a.Name)
 	m.CallbackURL = types.StringValue(a.CallbackURL)
 	m.Public = types.BoolValue(a.Public)

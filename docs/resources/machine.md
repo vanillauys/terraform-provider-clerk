@@ -40,8 +40,10 @@ resource "clerk_machine" "api" {
 
 ### Read-Only
 
+- `created_at` (String) Time of the creation, in RFC 3339 format.
 - `id` (String) Machine id (`mch_...`).
 - `secret_key` (String, Sensitive) The machine secret key (`mk_...`). Store it in a secret manager.
+- `updated_at` (String) Time of the last change, in RFC 3339 format.
 
 ## Import
 

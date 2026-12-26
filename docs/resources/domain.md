@@ -32,6 +32,7 @@ resource "clerk_domain" "satellite" {
 
 ### Read-Only
 
+- `accounts_portal_url` (String) URL of the account portal on the domain. It is null for a satellite domain.
 - `development_origin` (String) Origin of the development instance.
 - `frontend_api_url` (String) Frontend API URL for this domain.
 - `id` (String) Domain id.

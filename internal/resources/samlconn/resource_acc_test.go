@@ -13,6 +13,7 @@ import (
 
 	"github.com/vanillauys/terraform-provider-clerk/internal/acctest"
 	"github.com/vanillauys/terraform-provider-clerk/internal/clerkapi"
+	"github.com/vanillauys/terraform-provider-clerk/internal/resources/samlconn"
 )
 
 func TestAccSAMLConnection_basic(t *testing.T) {
@@ -38,7 +39,14 @@ func TestAccSAMLConnection_basic(t *testing.T) {
   sync_user_attributes = false
   allow_subdomains     = true
   allow_idp_initiated  = true
-  force_authn          = true`
+  force_authn          = true
+  disable_additional_identifications = false
+  attribute_mapping = {
+    user_id       = "uid"
+    email_address = "email"
+    first_name    = "given"
+    last_name     = "family"
+  }`
 		}
 		return fmt.Sprintf(`
 resource "clerk_organization" "test" {
@@ -70,6 +78,9 @@ resource "clerk_saml_connection" "test" {
 					resource.TestCheckResourceAttr("clerk_saml_connection.test", "domain", domain),
 					resource.TestCheckResourceAttrSet("clerk_saml_connection.test", "acs_url"),
 					resource.TestCheckResourceAttrSet("clerk_saml_connection.test", "sp_entity_id"),
+					resource.TestCheckResourceAttr("clerk_saml_connection.test", "disable_additional_identifications", "false"),
+					resource.TestCheckResourceAttr("clerk_saml_connection.test", "attribute_mapping.user_id", "uid"),
+					resource.TestCheckResourceAttr("clerk_saml_connection.test", "user_count", "0"),
 				),
 			},
 			{
@@ -95,8 +106,68 @@ resource "clerk_saml_connection" "test" {
 					resource.TestCheckResourceAttr("clerk_saml_connection.test", "allow_subdomains", "false"),
 					resource.TestCheckResourceAttr("clerk_saml_connection.test", "allow_idp_initiated", "false"),
 					resource.TestCheckResourceAttr("clerk_saml_connection.test", "force_authn", "false"),
+					resource.TestCheckNoResourceAttr("clerk_saml_connection.test", "disable_additional_identifications"),
+					// Clerk cannot clear the mapping, so the connection keeps it.
+					resource.TestCheckResourceAttr("clerk_saml_connection.test", "attribute_mapping.user_id", "uid"),
 					checkOrganizationCleared,
 				),
+			},
+		},
+	})
+}
+
+func TestAccSAMLConnection_metadata(t *testing.T) {
+	if os.Getenv("TF_ACC") == "" {
+		t.Skip("TF_ACC not set")
+	}
+	name := acctest.RandomName("tf-acc-saml")
+	cert := samlconn.CertBody(acctest.SelfSignedCert(t))
+	config := func(idp string) string {
+		return fmt.Sprintf(`
+resource "clerk_saml_connection" "test" {
+  name         = %[1]q
+  domain       = "%[2]s.com"
+  provider_key = "saml_custom"
+  idp_metadata = <<-XML
+    <?xml version="1.0"?>
+    <EntityDescriptor xmlns="urn:oasis:names:tc:SAML:2.0:metadata" entityID="https://%[3]s.example.com/entity">
+      <IDPSSODescriptor protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">
+        <KeyDescriptor use="signing">
+          <KeyInfo xmlns="http://www.w3.org/2000/09/xmldsig#">
+            <X509Data><X509Certificate>%[4]s</X509Certificate></X509Data>
+          </KeyInfo>
+        </KeyDescriptor>
+        <SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect" Location="https://%[3]s.example.com/sso"/>
+      </IDPSSODescriptor>
+    </EntityDescriptor>
+  XML
+}
+`, name, strings.ToLower(strings.ReplaceAll(name, "-", "")), idp, cert)
+	}
+	step := func(idp string) resource.TestStep {
+		return resource.TestStep{
+			Config: config(idp),
+			ConfigPlanChecks: resource.ConfigPlanChecks{
+				PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+			},
+			Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttr("clerk_saml_connection.test", "idp_entity_id", "https://"+idp+".example.com/entity"),
+				resource.TestCheckResourceAttr("clerk_saml_connection.test", "idp_sso_url", "https://"+idp+".example.com/sso"),
+				resource.TestCheckResourceAttr("clerk_saml_connection.test", "idp_certificate", cert),
+			),
+		}
+	}
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { acctest.PreCheck(t) },
+		ProtoV6ProviderFactories: acctest.ProviderFactories(),
+		CheckDestroy:             checkDestroy,
+		Steps: []resource.TestStep{
+			step("one"),
+			step("two"),
+			{
+				ResourceName:      "clerk_saml_connection.test",
+				ImportState:       true,
+				ImportStateVerify: true,
 			},
 		},
 	})
@@ -137,9 +208,11 @@ func checkOrganizationCleared(s *terraform.State) error {
 	if conn.OrganizationID != nil && *conn.OrganizationID != "" {
 		return fmt.Errorf("organization_id is %q on the server, want empty", *conn.OrganizationID)
 	}
-	if conn.Active || !conn.SyncUserAttributes || conn.AllowSubdomains || conn.AllowIdpInitiated || conn.ForceAuthn {
-		return fmt.Errorf("connection holds active=%t sync=%t subdomains=%t idp_initiated=%t force_authn=%t, want the defaults",
-			conn.Active, conn.SyncUserAttributes, conn.AllowSubdomains, conn.AllowIdpInitiated, conn.ForceAuthn)
+	if conn.Active || !conn.SyncUserAttributes || conn.AllowSubdomains || conn.AllowIdpInitiated || conn.ForceAuthn ||
+		!conn.DisableAdditionalIdentifications {
+		return fmt.Errorf("connection holds active=%t sync=%t subdomains=%t idp_initiated=%t force_authn=%t disable_identifications=%t, want the defaults",
+			conn.Active, conn.SyncUserAttributes, conn.AllowSubdomains, conn.AllowIdpInitiated, conn.ForceAuthn,
+			conn.DisableAdditionalIdentifications)
 	}
 	return nil
 }

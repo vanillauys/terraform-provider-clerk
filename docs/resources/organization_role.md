@@ -40,8 +40,10 @@ resource "clerk_organization_role" "billing_admin" {
 
 ### Read-Only
 
+- `created_at` (String) Time of the creation, in RFC 3339 format.
 - `id` (String) Role id (`role_...`).
 - `is_creator_eligible` (Boolean) `true` when the role can be the organization creator role.
+- `updated_at` (String) Time of the last change, in RFC 3339 format.
 
 ## Import
 

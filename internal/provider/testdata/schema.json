@@ -29,6 +29,14 @@
       "block": {
         "attributes": [
           {
+            "name": "created_at",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set to a non-null value, the value of this attribute in state will not change."
+            ]
+          },
+          {
             "name": "id",
             "type": "tftypes.String",
             "computed": true,
@@ -61,6 +69,11 @@
             "plan_modifiers": [
               "If the value of this attribute changes, Terraform will destroy and recreate the resource."
             ]
+          },
+          {
+            "name": "updated_at",
+            "type": "tftypes.String",
+            "computed": true
           }
         ]
       }
@@ -75,6 +88,14 @@
             "optional": true,
             "computed": true,
             "default": "\"{}\""
+          },
+          {
+            "name": "created_at",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set to a non-null value, the value of this attribute in state will not change."
+            ]
           },
           {
             "name": "created_by",
@@ -103,6 +124,11 @@
             "plan_modifiers": [
               "Once set, the value of this attribute in state will not change."
             ]
+          },
+          {
+            "name": "last_used_at",
+            "type": "tftypes.String",
+            "computed": true
           },
           {
             "name": "name",
@@ -142,6 +168,11 @@
             "name": "type",
             "type": "tftypes.String",
             "computed": true
+          },
+          {
+            "name": "updated_at",
+            "type": "tftypes.String",
+            "computed": true
           }
         ]
       }
@@ -158,6 +189,11 @@
           {
             "name": "environment_types",
             "type": "tftypes.Set[tftypes.String]",
+            "optional": true
+          },
+          {
+            "name": "favicon",
+            "type": "tftypes.String",
             "optional": true
           },
           {
@@ -195,6 +231,11 @@
             "plan_modifiers": [
               "Once set, the value of this attribute in state will not change."
             ]
+          },
+          {
+            "name": "logo",
+            "type": "tftypes.String",
+            "optional": true
           },
           {
             "name": "name",
@@ -269,6 +310,16 @@
             ]
           },
           {
+            "name": "is_provider_domain",
+            "type": "tftypes.Bool",
+            "computed": true
+          },
+          {
+            "name": "is_satellite",
+            "type": "tftypes.Bool",
+            "computed": true
+          },
+          {
             "name": "name",
             "type": "tftypes.String",
             "required": true,
@@ -294,6 +345,14 @@
       "block": {
         "attributes": [
           {
+            "name": "created_at",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set to a non-null value, the value of this attribute in state will not change."
+            ]
+          },
+          {
             "name": "id",
             "type": "tftypes.String",
             "computed": true,
@@ -316,6 +375,11 @@
             "plan_modifiers": [
               "Once set, the value of this attribute in state will not change."
             ]
+          },
+          {
+            "name": "updated_at",
+            "type": "tftypes.String",
+            "computed": true
           }
         ]
       }
@@ -340,6 +404,14 @@
             "computed": true,
             "plan_modifiers": [
               "Once set, the value of this attribute in state will not change."
+            ]
+          },
+          {
+            "name": "created_at",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set to a non-null value, the value of this attribute in state will not change."
             ]
           },
           {
@@ -415,6 +487,11 @@
             "name": "provider_key",
             "type": "tftypes.String",
             "required": true
+          },
+          {
+            "name": "updated_at",
+            "type": "tftypes.String",
+            "computed": true
           }
         ]
       }
@@ -423,6 +500,11 @@
       "version": 0,
       "block": {
         "attributes": [
+          {
+            "name": "accounts_portal_url",
+            "type": "tftypes.String",
+            "computed": true
+          },
           {
             "name": "development_origin",
             "type": "tftypes.String",
@@ -476,6 +558,14 @@
             "optional": true,
             "computed": true,
             "default": "false"
+          },
+          {
+            "name": "created_at",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set to a non-null value, the value of this attribute in state will not change."
+            ]
           },
           {
             "name": "custom_attributes",
@@ -707,6 +797,11 @@
             "optional": true,
             "computed": true,
             "default": "true"
+          },
+          {
+            "name": "updated_at",
+            "type": "tftypes.String",
+            "computed": true
           }
         ]
       }
@@ -1109,6 +1204,14 @@
             "default": "\"{}\""
           },
           {
+            "name": "created_at",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set to a non-null value, the value of this attribute in state will not change."
+            ]
+          },
+          {
             "name": "custom_signing_key",
             "type": "tftypes.Bool",
             "optional": true,
@@ -1159,6 +1262,11 @@
             "name": "signing_key_wo_version",
             "type": "tftypes.Number",
             "optional": true
+          },
+          {
+            "name": "updated_at",
+            "type": "tftypes.String",
+            "computed": true
           }
         ]
       }
@@ -1167,6 +1275,14 @@
       "version": 0,
       "block": {
         "attributes": [
+          {
+            "name": "created_at",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set to a non-null value, the value of this attribute in state will not change."
+            ]
+          },
           {
             "name": "default_token_ttl",
             "type": "tftypes.Number",
@@ -1202,6 +1318,11 @@
             "plan_modifiers": [
               "Once set, the value of this attribute in state will not change."
             ]
+          },
+          {
+            "name": "updated_at",
+            "type": "tftypes.String",
+            "computed": true
           }
         ]
       }
@@ -1245,6 +1366,14 @@
             "optional": true,
             "computed": true,
             "default": "true"
+          },
+          {
+            "name": "created_at",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set to a non-null value, the value of this attribute in state will not change."
+            ]
           },
           {
             "name": "device_authorization_grant_enabled",
@@ -1304,6 +1433,11 @@
             "computed": true
           },
           {
+            "name": "updated_at",
+            "type": "tftypes.String",
+            "computed": true
+          },
+          {
             "name": "user_info_url",
             "type": "tftypes.String",
             "computed": true
@@ -1321,6 +1455,14 @@
             "optional": true,
             "computed": true,
             "default": "true"
+          },
+          {
+            "name": "created_at",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set to a non-null value, the value of this attribute in state will not change."
+            ]
           },
           {
             "name": "created_by",
@@ -1391,6 +1533,11 @@
             "plan_modifiers": [
               "Once set, the value of this attribute in state will not change."
             ]
+          },
+          {
+            "name": "updated_at",
+            "type": "tftypes.String",
+            "computed": true
           }
         ]
       }
@@ -1399,6 +1546,19 @@
       "version": 0,
       "block": {
         "attributes": [
+          {
+            "name": "affiliation_email_address",
+            "type": "tftypes.String",
+            "computed": true
+          },
+          {
+            "name": "created_at",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set to a non-null value, the value of this attribute in state will not change."
+            ]
+          },
           {
             "name": "enrollment_mode",
             "type": "tftypes.String",
@@ -1431,6 +1591,11 @@
             ]
           },
           {
+            "name": "updated_at",
+            "type": "tftypes.String",
+            "computed": true
+          },
+          {
             "name": "verification_status",
             "type": "tftypes.String",
             "computed": true
@@ -1447,6 +1612,14 @@
       "version": 0,
       "block": {
         "attributes": [
+          {
+            "name": "created_at",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set to a non-null value, the value of this attribute in state will not change."
+            ]
+          },
           {
             "name": "id",
             "type": "tftypes.String",
@@ -1484,6 +1657,11 @@
             "computed": true
           },
           {
+            "name": "updated_at",
+            "type": "tftypes.String",
+            "computed": true
+          },
+          {
             "name": "user_id",
             "type": "tftypes.String",
             "required": true,
@@ -1498,6 +1676,14 @@
       "version": 0,
       "block": {
         "attributes": [
+          {
+            "name": "created_at",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set to a non-null value, the value of this attribute in state will not change."
+            ]
+          },
           {
             "name": "description",
             "type": "tftypes.String",
@@ -1525,6 +1711,11 @@
             "name": "type",
             "type": "tftypes.String",
             "computed": true
+          },
+          {
+            "name": "updated_at",
+            "type": "tftypes.String",
+            "computed": true
           }
         ]
       }
@@ -1533,6 +1724,14 @@
       "version": 0,
       "block": {
         "attributes": [
+          {
+            "name": "created_at",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set to a non-null value, the value of this attribute in state will not change."
+            ]
+          },
           {
             "name": "description",
             "type": "tftypes.String",
@@ -1572,6 +1771,11 @@
             "optional": true,
             "computed": true,
             "default": "[]"
+          },
+          {
+            "name": "updated_at",
+            "type": "tftypes.String",
+            "computed": true
           }
         ]
       }
@@ -1581,12 +1785,25 @@
       "block": {
         "attributes": [
           {
+            "name": "created_at",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set to a non-null value, the value of this attribute in state will not change."
+            ]
+          },
+          {
             "name": "id",
             "type": "tftypes.String",
             "computed": true,
             "plan_modifiers": [
               "Once set, the value of this attribute in state will not change."
             ]
+          },
+          {
+            "name": "updated_at",
+            "type": "tftypes.String",
+            "computed": true
           },
           {
             "name": "url",
@@ -1603,6 +1820,14 @@
       "version": 0,
       "block": {
         "attributes": [
+          {
+            "name": "created_at",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set to a non-null value, the value of this attribute in state will not change."
+            ]
+          },
           {
             "name": "creator_role_key",
             "type": "tftypes.String",
@@ -1646,6 +1871,11 @@
             "type": "tftypes.String",
             "optional": true,
             "computed": true
+          },
+          {
+            "name": "updated_at",
+            "type": "tftypes.String",
+            "computed": true
           }
         ]
       }
@@ -1681,6 +1911,28 @@
             "default": "false"
           },
           {
+            "name": "attribute_mapping",
+            "type": "tftypes.Object[\"email_address\":tftypes.String, \"first_name\":tftypes.String, \"last_name\":tftypes.String, \"user_id\":tftypes.String]",
+            "optional": true,
+            "computed": true,
+            "plan_modifiers": [
+              "Once set to a non-null value, the value of this attribute in state will not change."
+            ]
+          },
+          {
+            "name": "created_at",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set to a non-null value, the value of this attribute in state will not change."
+            ]
+          },
+          {
+            "name": "disable_additional_identifications",
+            "type": "tftypes.Bool",
+            "optional": true
+          },
+          {
             "name": "domain",
             "type": "tftypes.String",
             "required": true
@@ -1708,6 +1960,12 @@
           },
           {
             "name": "idp_entity_id",
+            "type": "tftypes.String",
+            "optional": true,
+            "computed": true
+          },
+          {
+            "name": "idp_metadata",
             "type": "tftypes.String",
             "optional": true,
             "computed": true
@@ -1758,6 +2016,16 @@
             "optional": true,
             "computed": true,
             "default": "true"
+          },
+          {
+            "name": "updated_at",
+            "type": "tftypes.String",
+            "computed": true
+          },
+          {
+            "name": "user_count",
+            "type": "tftypes.Number",
+            "computed": true
           }
         ],
         "deprecated": true
@@ -1768,12 +2036,25 @@
       "block": {
         "attributes": [
           {
+            "name": "created_at",
+            "type": "tftypes.String",
+            "computed": true,
+            "plan_modifiers": [
+              "Once set to a non-null value, the value of this attribute in state will not change."
+            ]
+          },
+          {
             "name": "id",
             "type": "tftypes.String",
             "computed": true,
             "plan_modifiers": [
               "Once set, the value of this attribute in state will not change."
             ]
+          },
+          {
+            "name": "updated_at",
+            "type": "tftypes.String",
+            "computed": true
           },
           {
             "name": "user_id",
@@ -1798,6 +2079,28 @@
             "default": "false"
           },
           {
+            "name": "backup_code_enabled",
+            "type": "tftypes.Bool",
+            "computed": true
+          },
+          {
+            "name": "backup_codes_wo",
+            "type": "tftypes.List[tftypes.String]",
+            "optional": true,
+            "sensitive": true,
+            "write_only": true
+          },
+          {
+            "name": "backup_codes_wo_version",
+            "type": "tftypes.Number",
+            "optional": true
+          },
+          {
+            "name": "banned",
+            "type": "tftypes.Bool",
+            "computed": true
+          },
+          {
             "name": "bypass_client_trust",
             "type": "tftypes.Bool",
             "optional": true,
@@ -1815,6 +2118,15 @@
             "name": "create_organizations_limit",
             "type": "tftypes.Number",
             "optional": true
+          },
+          {
+            "name": "created_at",
+            "type": "tftypes.String",
+            "optional": true,
+            "computed": true,
+            "plan_modifiers": [
+              "Once set to a non-null value, the value of this attribute in state will not change."
+            ]
           },
           {
             "name": "delete_self_enabled",
@@ -1856,6 +2168,15 @@
             "optional": true
           },
           {
+            "name": "legal_accepted_at",
+            "type": "tftypes.String",
+            "optional": true,
+            "computed": true,
+            "plan_modifiers": [
+              "Once set to a non-null value, the value of this attribute in state will not change."
+            ]
+          },
+          {
             "name": "locale",
             "type": "tftypes.String",
             "optional": true,
@@ -1863,6 +2184,11 @@
             "plan_modifiers": [
               "Once set, the value of this attribute in state will not change."
             ]
+          },
+          {
+            "name": "locked",
+            "type": "tftypes.Bool",
+            "computed": true
           },
           {
             "name": "password_digest_wo",
@@ -1903,6 +2229,16 @@
             ]
           },
           {
+            "name": "primary_email_address_id",
+            "type": "tftypes.String",
+            "computed": true
+          },
+          {
+            "name": "primary_phone_number_id",
+            "type": "tftypes.String",
+            "computed": true
+          },
+          {
             "name": "private_metadata",
             "type": "tftypes.String",
             "optional": true,
@@ -1922,6 +2258,11 @@
             "optional": true
           },
           {
+            "name": "skip_password_checks",
+            "type": "tftypes.Bool",
+            "optional": true
+          },
+          {
             "name": "skip_restriction_checks",
             "type": "tftypes.Bool",
             "optional": true
@@ -1936,14 +2277,45 @@
             ]
           },
           {
+            "name": "totp_enabled",
+            "type": "tftypes.Bool",
+            "computed": true
+          },
+          {
+            "name": "totp_secret_wo",
+            "type": "tftypes.String",
+            "optional": true,
+            "sensitive": true,
+            "write_only": true
+          },
+          {
+            "name": "totp_secret_wo_version",
+            "type": "tftypes.Number",
+            "optional": true
+          },
+          {
             "name": "unsafe_metadata",
             "type": "tftypes.String",
             "optional": true
           },
           {
+            "name": "updated_at",
+            "type": "tftypes.String",
+            "computed": true
+          },
+          {
             "name": "username",
             "type": "tftypes.String",
             "optional": true
+          },
+          {
+            "name": "web3_wallets",
+            "type": "tftypes.List[tftypes.String]",
+            "optional": true,
+            "computed": true,
+            "plan_modifiers": [
+              "Once set to a non-null value, the value of this attribute in state will not change."
+            ]
           }
         ]
       }

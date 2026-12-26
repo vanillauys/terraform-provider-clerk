@@ -29,8 +29,8 @@ dashboard.
   to the Clerk default. An acceptance step reads the record from the API to
   prove each revert.
 - **Write-only secrets.** The JWT template signing key (`signing_key_wo`) and
-  the user password (`password_wo`) stay out of the state with Terraform 1.11
-  or later.
+  the secrets of a user (`password_wo`, `totp_secret_wo`, `backup_codes_wo`)
+  stay out of the state with Terraform 1.11 or later.
 - **Dev and prod in one plan.** One provider block targets one instance, and
   an alias targets the next.
 - **Adoption.** Every resource except `clerk_webhook` imports, so you can
@@ -181,9 +181,15 @@ them.
   derives the value and no fixed default exists: the `clerk_organization`
   `slug`, `max_allowed_memberships`, and `created_by`, the
   `idp_` fields of `clerk_saml_connection` and `clerk_enterprise_connection`,
-  the `clerk_jwt_template` `signing_key`, the `clerk_user` `locale` and
-  `timezone`, and the `clerk_api_key` `seconds_until_expiration`. Each
-  attribute description says what occurs.
+  the `clerk_saml_connection` `attribute_mapping`, the `clerk_jwt_template`
+  `signing_key`, the `clerk_user` `locale`, `timezone`, `web3_wallets`,
+  `created_at`, and `legal_accepted_at`, and the `clerk_api_key`
+  `seconds_until_expiration`. Each attribute description says what occurs.
+- **Some `clerk_user` attributes did not run against the real API yet**:
+  `totp_secret_wo`, `backup_codes_wo`, and `web3_wallets`. These factors are
+  off on the test instance, so the tests use a mock server.
+- **`clerk_application` cannot detect drift on `logo` and `favicon`**,
+  because Clerk does not return the images.
 - **An attribute that you remove from a singleton** stops under Terraform
   management, and Clerk keeps its value.
 - **`clerk_api_key` needs the API Keys feature** of the instance. Turn it on
