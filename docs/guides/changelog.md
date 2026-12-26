@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-26
+
 ### Added
 
 - `created_at` and `updated_at` on `clerk_allowlist_identifier`,
